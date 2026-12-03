@@ -35,7 +35,7 @@ Short product videos from real app recordings. The thinking (angle, script, shot
 
 ## Safety rules
 
-- **Never overwrite an existing video, recording or plan.** Recordings go into a new folder (`record.mjs` refuses a non-empty one). Builds never replace a finished file: a repeat render gets `-v2`, `-v3`.
+- **Never overwrite an existing video, recording or plan.** Recordings go into a new folder (`record.mjs` refuses a non-empty one). It records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N` (or deleted with `--discard-failed`), so a retry reuses the same `--out`. Builds never replace a finished file: a repeat render gets `-v2`, `-v3`.
 - **Media stays out of git.** Recordings, voice, renders and covers live in the profile's `output` folder, outside the repo.
 - **Never read or print credential values.** The profile names keys; `record.mjs` loads them into the recorder's env. Do not `cat`, `grep` or `sed` the creds file. To check keys, run `preflight.mjs`.
 - **Ask before installing anything,** with the package, why, size and time. Name the missing tool from preflight; do not install it.
@@ -102,7 +102,7 @@ node <SKILL_DIR>/scripts/record.mjs <PROFILE> --product <name> --out <video fold
 ```
 
 - A script change needed for a new shot (a new caption, a `cue` name, waiting for the target screen) is copy and logic: write it in the main session, not in the recorder agent. Wait for the target state, not any state: `await expect(page.getByTestId('chapter-2-summary')).toBeVisible()` before the caption that names it.
-- The recorder returns each recording's cues and a cue sheet (`<name>.cues.jpg`). **Look at every sheet.** Each frame must show what its caption says. A blank, loading or error screen ("This section couldn't be loaded") means the take is unusable: fix the cause and record again into a new folder.
+- The recorder returns each recording's cues and a cue sheet (`<name>.cues.jpg`). **Look at every sheet.** Each frame must show what its caption says. A blank, loading or error screen ("This section couldn't be loaded") means the take is unusable: fix the cause and record again into a new folder. Delete `<out>-failed-N` folders once their cause is known.
 - Point the plan's `paths.recordings` at the new folder.
 
 ## Step 6: Build and review
