@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0 (2026-12-03)
+
+Fixes from the first full run against a live app: a 35 s 9:16 launch video with a new recording script of eight named cues, a cue-sheet review, a draft build and a standard-quality final.
+
+### Recording
+- `recorder/narrate.ts`: `finishCues` holds about 3 s after the last caption (`TAIL_HOLD_MS`). Playwright's webm recordings lose their last 2–3 s, so the last cue fell past the end of the video and the cue sheet had seven frames for eight cues. `finishCues` is now async: products that copied the helper must copy the new version and `await` it.
+- `record.mjs` warns when a cue's middle or end is past the end of the recording, and builds the cue sheet only from cues inside it. A contact sheet now fails on a missing frame instead of coming out one frame short.
+- `record.mjs` records into a hidden folder beside `--out` and moves the take there only when the run exits 0 with at least one recording. A failed take is kept as `<out>-failed-N`, or deleted with `--discard-failed`, so a retry reuses the same `--out`.
+- The recorder agent reports `record.mjs`'s own exit code and keeps its log beside the output folder, not inside it.
+
+### Build
+- `build.mjs --until check` works before anything is recorded. It checks everything else and prints `cues not checked: no recording yet` for recordings still to make.
+- The build's contact sheet takes one frame per segment, 40% of the way in, instead of one from the middle of each shot. It now catches taps early in a source that starts before its cue, and the later segments of a joined shot.
+- A repeat build no longer writes `<id>-v2.srt` when the subtitles match the newest `.srt` already there.
+
+### Products
+- The profile moves to `.claude/n2i-product-videos/profile.json`; `.claude/n2i-product-videos.json` still works.
+- An optional, gitignored `profile.local.json` beside the profile holds machine-specific values (output folders, `app.env` such as `DOTNET_ROOT`, a different `app.start`) and is deep-merged over it. Product repos add `.claude/n2i-product-videos/profile.local.json` to `.gitignore`. Profile paths may start with `~/`.
+- Preflight takes HTTP checks in `app.checks`, such as `{ "get": "/assets/runtime-config.json", "expect": "localhost:5050/api" }`, to confirm the running app calls the right API and has e2e mode on. A check that only sees the app answering passed an app started with the wrong settings.
+
+### Skill
+- Step 5 guidance: warm slow caches off camera, skip steps that are not in the cut, keep search terms narrow, and keep help-video scripts in the product repo with media in the output folder.
+
 ## 0.1.0 (2026-12-03)
 
 First release. The `launch` template reproduces a hand-built launch video from a `plan.json`, in 9:16, 1:1 and 16:9, with no hand edits. Against the original, the rebuild matches in length, size and loudness, at 44–48 dB PSNR. `record.mjs` and the cue files have not run against a live app yet.
