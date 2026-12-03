@@ -9,14 +9,15 @@
 // check works before anything is recorded: cues of a recording that does not exist yet are skipped.
 // --vo-dir uses existing vo-01.mp3 ... clips from DIR instead of generating them (they are still checked).
 // Existing files in the output folder are never overwritten: a new render gets a -v2, -v3 ... suffix.
+// Subtitles that match the newest .srt already there are not written again.
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { render as renderLaunch } from "../templates/launch.mjs";
 import { resolveCues } from "./lib/cues.mjs";
-import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, probeDuration, probeSize, pushInArgs, run } from "./lib/media.mjs";
+import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, probeDuration, probeSize, pushInArgs, run, writeNewVersion } from "./lib/media.mjs";
 import { loadPlan } from "./lib/plan.mjs";
 import { contactSheet, shotTimes } from "./lib/sheet.mjs";
 import { toSrt } from "./lib/text.mjs";
@@ -183,9 +184,9 @@ export function main(argv) {
   if (stop("clips")) return { plan, timeline, html };
 
   const outputs = renderStage(plan, timeline, hf, aspects, values.quality, html);
-  const srtOut = freeName(join(plan.paths.out, `${plan.id}${srtSuffix}.srt`));
-  copyFileSync(srt, srtOut);
-  outputs.push(srtOut);
+  const subs = writeNewVersion(join(plan.paths.out, `${plan.id}${srtSuffix}.srt`), readFileSync(srt, "utf8"));
+  if (!subs.written) log(`subtitles unchanged: ${subs.file}`);
+  outputs.push(subs.file);
   log(`done:\n  ${outputs.join("\n  ")}`);
   return { plan, timeline, html, outputs };
 }

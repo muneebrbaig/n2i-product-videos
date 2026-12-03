@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { outputStem, relink } from "../scripts/build.mjs";
 import { tempDir } from "./helpers.mjs";
-import { concatArgs, coverArgs, cutArgs, freeName, loudnessArgs, pushInArgs, run } from "../scripts/lib/media.mjs";
+import { concatArgs, coverArgs, cutArgs, freeName, loudnessArgs, pushInArgs, run, writeNewVersion } from "../scripts/lib/media.mjs";
 
 test("freeName never returns an existing file", () => {
   const taken = new Set(["/o/a.mp4", "/o/a-v2.mp4"]);
@@ -12,6 +12,26 @@ test("freeName never returns an existing file", () => {
   assert.equal(freeName("/o/b.mp4", exists), "/o/b.mp4");
   assert.equal(freeName("/o/a.mp4", exists), "/o/a-v3.mp4");
   assert.equal(freeName("/o/a-cover.jpg", exists), "/o/a-cover.jpg");
+});
+
+test("subtitles are written once: an unchanged repeat adds no -v2, a changed one does", () => {
+  const files = new Map();
+  const fs = { exists: (f) => files.has(f), read: (f) => files.get(f), write: (f, t) => files.set(f, t) };
+  assert.deepEqual(writeNewVersion("/o/a.srt", "one", fs), { file: "/o/a.srt", written: true });
+  assert.deepEqual(writeNewVersion("/o/a.srt", "one", fs), { file: "/o/a.srt", written: false });
+  assert.deepEqual(writeNewVersion("/o/a.srt", "two", fs), { file: "/o/a-v2.srt", written: true });
+  assert.deepEqual(writeNewVersion("/o/a.srt", "two", fs), { file: "/o/a-v2.srt", written: false });
+  // Compared with the newest version only: going back to "one" is a new version.
+  assert.deepEqual(writeNewVersion("/o/a.srt", "one", fs), { file: "/o/a-v3.srt", written: true });
+  assert.deepEqual([...files.keys()], ["/o/a.srt", "/o/a-v2.srt", "/o/a-v3.srt"]);
+});
+
+test("writeNewVersion writes to disk", () => {
+  const dir = tempDir();
+  const file = join(dir, "a.srt");
+  writeNewVersion(file, "x");
+  assert.equal(writeNewVersion(file, "x").written, false);
+  assert.equal(readFileSync(file, "utf8"), "x");
 });
 
 test("output names: English and delivery quality carry no suffix", () => {
