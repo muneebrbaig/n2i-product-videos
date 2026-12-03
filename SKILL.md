@@ -93,6 +93,8 @@ node <SKILL_DIR>/scripts/preflight.mjs <PROFILE> --product <name> --lang en[,ur]
 
 Every `FAIL` blocks recording. Tell the user what failed and the fix; for a down app give the start command it prints, and start it only if they ask. Voice failures block the build too.
 
+An app that answers can still have been started wrongly (pointing at the wrong API, e2e mode off). A profile confirms what the running app serves with HTTP checks in `app.checks`: `{ "get": "/assets/runtime-config.json", "expect": "localhost:5050/api" }` fetches the path from `app.baseUrl` and matches the body against the `expect` regex. A failing `http GET` check means the app must be restarted with the right settings.
+
 ## Step 5: Record
 
 Only for shots on the "to record" list. Hand to `n2i-video-recorder`:

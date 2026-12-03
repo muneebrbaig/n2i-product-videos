@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Checks a product is ready to record and build before anyone spends time on a take:
 // tools on PATH, the run environment (the profile's own checks, such as the .NET version), credential
-// keys present (names only), the app answering at its base URL, the recording scripts folder, and each
+// keys present (names only), the app answering at its base URL, what the running app serves (HTTP
+// checks, such as the API address in its runtime config), the recording scripts folder, and each
 // voice producing real speech.
+//
+// app.checks entries: { "run": "<command>", "expect": "<regex>" } runs a command with the profile's env;
+// { "get": "<path or URL>", "expect": "<regex>" } fetches a page from the app (a path is relative to
+// app.baseUrl) and checks its body. An app that answers can still have been started wrongly.
 //
 //   node scripts/preflight.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] [--lang en,ur] [--no-voice] [--json]
 //
@@ -28,6 +33,10 @@ const defaultDeps = {
   status: async (url) => {
     const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5000) });
     return res.status;
+  },
+  get: async (url) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    return { status: res.status, body: await res.text() };
   },
   voice: (voice) => {
     const dir = mkdtempSync(join(tmpdir(), "n2i-voice-"));
@@ -60,6 +69,7 @@ export async function preflight(profile, { langs = ["en"], voice = true } = {}, 
   }
 
   for (const c of app.checks ?? []) {
+    if (c.get != null) continue;
     try {
       const out = deps.exec(c.run, env, app.cwd);
       const ok = new RegExp(c.expect, "m").test(out);
@@ -84,6 +94,25 @@ export async function preflight(profile, { langs = ["en"], voice = true } = {}, 
       add(code < 500 ? "PASS" : "FAIL", "app", `${app.baseUrl} answered ${code}`);
     } catch (e) {
       add("FAIL", "app", `${app.baseUrl} did not answer (${e.cause?.code ?? e.name}); start it with: ${app.start ?? "(no start command in the profile)"}`);
+    }
+  }
+
+  for (const c of (app.checks ?? []).filter((c) => c.get != null)) {
+    const check = `http GET ${c.get}`;
+    let url;
+    try {
+      url = new URL(c.get, app.baseUrl).href;
+    } catch {
+      add("FAIL", check, "a path needs app.baseUrl in the profile");
+      continue;
+    }
+    try {
+      const { status, body } = await deps.get(url);
+      const ok = status < 400 && new RegExp(c.expect, "m").test(body);
+      add(ok ? "PASS" : "FAIL", check, ok ? `matches /${c.expect}/`
+        : status >= 400 ? `${url} answered ${status}` : `${url} does not match /${c.expect}/; was the app started with the right settings? Start command: ${app.start ?? "(none in the profile)"}`);
+    } catch (e) {
+      add("FAIL", check, `${url} did not answer (${e.cause?.code ?? e.name})`);
     }
   }
 

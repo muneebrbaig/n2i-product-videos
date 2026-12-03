@@ -17,7 +17,10 @@
         "baseUrl": "http://localhost:5050",
         "backend": "Which backend to record against, and why: for example the local dev backend with its secrets loaded, because a throwaway test instance has no content to show.",
         "tools": ["dotnet"],
-        "checks": [{ "run": "dotnet --list-runtimes", "expect": "Microsoft\\.AspNetCore\\.App 10\\." }]
+        "checks": [
+          { "run": "dotnet --list-runtimes", "expect": "Microsoft\\.AspNetCore\\.App 10\\." },
+          { "get": "/assets/runtime-config.json", "expect": "localhost:5050/api" }
+        ]
       },
       "credentials": {
         "file": ".env.creds.bak",

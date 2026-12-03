@@ -18,7 +18,10 @@ const PROFILE = {
   app: {
     cwd: "/repo", start: "./start.sh all secrets=true", env: { DOTNET_ROOT: "~/.dotnet" },
     baseUrl: "http://localhost:5050", tools: ["vault"],
-    checks: [{ run: "dotnet --list-runtimes", expect: "AspNetCore\\.App 10\\." }],
+    checks: [
+      { run: "dotnet --list-runtimes", expect: "AspNetCore\\.App 10\\." },
+      { get: "/assets/runtime-config.json", expect: "localhost:5050/api" },
+    ],
   },
   credentials: { file: "/repo/.env.creds.bak", keys: ["LOCAL_USER", "LOCAL_PASSWORD"], env: { E2E_USER: "LOCAL_USER" } },
   recording: {
@@ -33,6 +36,7 @@ const healthy = (over = {}) => ({
   which: () => true,
   exec: () => "Microsoft.AspNetCore.App 10.0.1 [/h/.dotnet]",
   status: async () => 200,
+  get: async () => ({ status: 200, body: '{"apiUrl":"http://localhost:5050/api","e2e":true}' }),
   voice: () => null,
   readText: () => CREDS,
   exists: () => true,
@@ -45,7 +49,7 @@ test("a healthy product passes every check", async () => {
   const results = await preflight(PROFILE, { langs: ["en"] }, healthy());
   assert.equal(failed(results), false);
   const checks = byCheck(results);
-  for (const name of ["tool ffmpeg", "tool vault", "env dotnet --list-runtimes", "credentials", "app", "recording scripts", "voice en"]) {
+  for (const name of ["tool ffmpeg", "tool vault", "env dotnet --list-runtimes", "credentials", "app", "http GET /assets/runtime-config.json", "recording scripts", "voice en"]) {
     assert.equal(checks[name]?.status, "PASS", name);
   }
 });
@@ -61,6 +65,28 @@ test("a down app fails and names the start command; nothing is started", async (
   const err = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
   const results = await preflight(PROFILE, {}, healthy({ status: async () => { throw err; } }));
   assert.match(byCheck(results).app.detail, /did not answer \(ECONNREFUSED\); start it with: \.\/start\.sh all secrets=true/);
+});
+
+test("http checks: a wrongly started app fails even though it answers", async () => {
+  const seen = [];
+  const get = (body, status = 200) => async (url) => (seen.push(url), { status, body });
+  const check = async (deps) => byCheck(await preflight(PROFILE, {}, healthy(deps)))["http GET /assets/runtime-config.json"];
+  const wrongApi = await check({ get: get('{"apiUrl":"https://api.example.com"}') });
+  assert.equal(wrongApi.status, "FAIL");
+  assert.match(wrongApi.detail, /does not match \/localhost:5050\/api\/; was the app started with the right settings\? Start command: \.\/start\.sh all/);
+  assert.equal(seen[0], "http://localhost:5050/assets/runtime-config.json", "a path is fetched from app.baseUrl");
+  assert.match((await check({ get: get("not found", 404) })).detail, /answered 404/);
+  const down = await check({ get: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); } });
+  assert.match(down.detail, /did not answer \(ECONNREFUSED\)/);
+});
+
+test("http checks: an absolute URL is fetched as is; a path without baseUrl fails clearly", async () => {
+  const seen = [];
+  const profile = { ...PROFILE, app: { checks: [{ get: "http://localhost:4200/env.js", expect: "e2e" }, { get: "/x", expect: "y" }] } };
+  const results = byCheck(await preflight(profile, { voice: false }, healthy({ get: async (url) => (seen.push(url), { status: 200, body: "e2e" }) })));
+  assert.deepEqual(seen, ["http://localhost:4200/env.js"]);
+  assert.equal(results["http GET http://localhost:4200/env.js"].status, "PASS");
+  assert.match(results["http GET /x"].detail, /needs app.baseUrl/);
 });
 
 test("missing tools, credential keys and voices are reported by name only", async () => {
