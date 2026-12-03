@@ -106,7 +106,7 @@ For a project install, use the two commands under "Bundled into a project", and 
 
 ## Set up a product
 
-Each product repo gets one profile, `.claude/n2i-product-videos.json`. It holds what every video of the product shares:
+Each product repo gets one profile, `.claude/n2i-product-videos/profile.json` (the older `.claude/n2i-product-videos.json` still works). It holds what every video of the product shares:
 
 - **Brand:** name, byline, URL, call to action, logo, six colors.
 - **Voices** per language.
@@ -117,13 +117,21 @@ Each product repo gets one profile, `.claude/n2i-product-videos.json`. It holds 
 
 A repo with several products lists them under `products`, and each plan names its `product`. Copy [references/profile.example.json](references/profile.example.json) and edit it. On first use in a repo without a profile, the skill offers to write one with you.
 
+Values that differ per machine (output folders, `app.env` such as `DOTNET_ROOT`, a different `app.start`) go in an optional `profile.local.json` beside the profile. It is deep-merged over the profile: objects key by key, strings and lists replace. Paths may start with `~/`. Keep it out of git by adding this line to the product repo's `.gitignore`:
+
+```
+.claude/n2i-product-videos/profile.local.json
+```
+
+See [references/profile.local.example.json](references/profile.local.example.json).
+
 Recording scripts stay in the product repo, because they depend on the app's fixtures and logins. [recorder/narrate.ts](recorder/narrate.ts) is a reference Playwright helper to copy into the product's e2e helpers. It provides the caption bar, cursor and click ripple, clean mode (`VIDEOS_CLEAN=1`, no caption bar), optional voice, and the cue file below.
 
 ## Commands
 
 ```bash
-node scripts/preflight.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] [--lang en,ur] [--no-voice]
-node scripts/record.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] --out <new folder> --script <path> [--script <path> ...]
+node scripts/preflight.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] [--lang en,ur] [--no-voice]
+node scripts/record.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] --out <new folder> --script <path> [--script <path> ...]
 node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quality draft|looks|standard|delivery] \
   [--until check|vo|html|clips] [--vo-dir DIR]
 ```

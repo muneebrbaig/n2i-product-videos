@@ -1,4 +1,9 @@
 {
+  "//": [
+    "Save as .claude/n2i-product-videos/profile.json in the product repo and commit it.",
+    "Machine-specific values (output folders, app.env such as DOTNET_ROOT, a different app.start) go in profile.local.json beside it, deep-merged over this file. See profile.local.example.json.",
+    "Keep the local file out of git: add this line to the repo's .gitignore: .claude/n2i-product-videos/profile.local.json"
+  ],
   "products": {
     "reader": {
       "brand": {

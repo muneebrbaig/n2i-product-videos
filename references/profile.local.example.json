@@ -1,0 +1,19 @@
+{
+  "//": [
+    "Save as .claude/n2i-product-videos/profile.local.json, beside profile.json. Gitignored: never commit it.",
+    "Only the keys that differ on this machine. Objects merge key by key; strings and lists replace the profile's value."
+  ],
+  "products": {
+    "reader": {
+      "app": {
+        "start": "./start.sh all secrets=true",
+        "env": {
+          "DOTNET_ROOT": "~/.dotnet-10",
+          "PATH": "~/.dotnet-10:$PATH"
+        }
+      },
+      "videos": "~/Movies/product-videos/reader",
+      "output": "~/Movies/product-videos/reader/marketing"
+    }
+  }
+}

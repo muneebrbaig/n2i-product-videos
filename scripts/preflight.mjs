@@ -9,7 +9,7 @@
 // { "get": "<path or URL>", "expect": "<regex>" } fetches a page from the app (a path is relative to
 // app.baseUrl) and checks its body. An app that answers can still have been started wrongly.
 //
-//   node scripts/preflight.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] [--lang en,ur] [--no-voice] [--json]
+//   node scripts/preflight.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] [--lang en,ur] [--no-voice] [--json]
 //
 // Prints one line per check (PASS, WARN, FAIL) and exits 1 when any check fails. It starts nothing:
 // when the app is down it prints the profile's start command.

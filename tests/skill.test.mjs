@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,19 @@ test("dynamic context commands run under zsh and sh without errors", () => {
   }
 });
 
+test("dynamic context finds the profile folder first, then the older file, and the local file beside it", () => {
+  const cmd = [...read("SKILL.md").matchAll(/!`([^`]+)`/g)].map((m) => m[1]).find((c) => c.includes("PROFILE="));
+  const run = (cwd) => spawnSync("sh", ["-c", cmd], { cwd, encoding: "utf8" }).stdout.trim();
+  const cwd = tempDir();
+  assert.equal(run(cwd), "PROFILE=none LOCAL=none");
+  mkdirSync(join(cwd, ".claude/n2i-product-videos"), { recursive: true });
+  writeFileSync(join(cwd, ".claude/n2i-product-videos.json"), "{}");
+  assert.equal(run(cwd), "PROFILE=.claude/n2i-product-videos.json LOCAL=none");
+  writeFileSync(join(cwd, ".claude/n2i-product-videos/profile.json"), "{}");
+  writeFileSync(join(cwd, ".claude/n2i-product-videos/profile.local.json"), "{}");
+  assert.equal(run(cwd), "PROFILE=.claude/n2i-product-videos/profile.json LOCAL=.claude/n2i-product-videos/profile.local.json");
+});
+
 test("install-agents.sh links every agent and is safe to re-run", () => {
   const home = tempDir();
   for (let i = 0; i < 2; i++) {
@@ -71,7 +84,7 @@ test("install-agents.sh links every agent and is safe to re-run", () => {
 });
 
 test("no credential values or personal paths in tracked text", () => {
-  const files = ["SKILL.md", "README.md", "references/profile.example.json", ...AGENTS.map((f) => `agents/${f}`)];
+  const files = ["SKILL.md", "README.md", "references/profile.example.json", "references/profile.local.example.json", ...AGENTS.map((f) => `agents/${f}`)];
   for (const f of files) {
     const text = read(f);
     assert.doesNotMatch(text, /\/Users\/[a-z]+\//, `${f} has no home-folder paths`);

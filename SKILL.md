@@ -26,12 +26,12 @@ Short product videos from real app recordings. The thinking (angle, script, shot
 
 ## Dynamic Context
 
-- Profile: !`f=$(find .claude -maxdepth 1 -name n2i-product-videos.json 2>/dev/null | head -1); echo "PROFILE=${f:-none}"`
+- Profile: !`f=none; for c in .claude/n2i-product-videos/profile.json .claude/n2i-product-videos.json; do if [ -f "$c" ]; then f=$c; break; fi; done; l=none; if [ -f "${f%.json}.local.json" ]; then l="${f%.json}.local.json"; fi; echo "PROFILE=$f LOCAL=$l"`
 - Skill dir: !`D=.claude/skills/n2i-product-videos; [ -d "$D" ] || D="$HOME/.claude/skills/n2i-product-videos"; echo "SKILL_DIR=$D"`
 - Tools: !`for t in node ffmpeg ffprobe edge-tts npx; do command -v "$t" >/dev/null 2>&1 || printf 'missing:%s ' "$t"; done; echo "TOOLS=checked"`
 - Agents: !`D="$HOME/.claude/agents"; M=$(find -L "$HOME/.claude/skills/n2i-product-videos/agents" .claude/skills/n2i-product-videos/agents -name 'n2i-video-*.md' 2>/dev/null | while read -r f; do [ -e "$D/$(basename "$f")" ] || [ -e ".claude/agents/$(basename "$f")" ] || printf ' %s' "$(basename "$f" .md)"; done); if [ -z "$M" ]; then echo "AGENTS=ok"; else echo "AGENTS=missing:$M"; fi`
 
-> **Note:** the values above are detected context; the shell does not export them. Substitute the literal paths in later commands. With `PROFILE=none`, offer to write one from `<SKILL_DIR>/references/profile.example.json` before anything else, and show it to the user before saving. If `AGENTS=missing:` lists agents, tell the user once to run `<SKILL_DIR>/scripts/install-agents.sh`, and until then do the agents' work inline.
+> **Note:** the values above are detected context; the shell does not export them. Substitute the literal paths in later commands. With `PROFILE=none`, offer to write `.claude/n2i-product-videos/profile.json` from `<SKILL_DIR>/references/profile.example.json` before anything else, and show it to the user before saving. Put machine-specific values in `profile.local.json` beside it instead (see Formats). If `AGENTS=missing:` lists agents, tell the user once to run `<SKILL_DIR>/scripts/install-agents.sh`, and until then do the agents' work inline.
 
 ## Safety rules
 
@@ -131,7 +131,8 @@ Tell the user, in this order:
 ## Formats
 
 - **`plan.json`**: one per video, documented at the top of `scripts/lib/plan.mjs`.
-- **Profile** (`.claude/n2i-product-videos.json`): brand, voices, app bring-up, credential key names, recording command and folders. See `references/profile.example.json` and `scripts/lib/profile.mjs`.
+- **Profile** (`.claude/n2i-product-videos/profile.json`; the older `.claude/n2i-product-videos.json` still works): brand, voices, app bring-up, credential key names, recording command and folders. See `references/profile.example.json` and `scripts/lib/profile.mjs`.
+- **Local profile** (`profile.local.json` beside the profile, optional): values for this machine only, such as output folders, `app.env` (`DOTNET_ROOT`) and a different `app.start`. It is deep-merged over the profile: objects key by key, strings and lists replace. Paths may start with `~/`. Never commit it; the product repo's `.gitignore` gets the line `.claude/n2i-product-videos/profile.local.json`. See `references/profile.local.example.json`.
 - **Cues** (`<recording>.cues.json`): `[{ id, text, startMs, endMs }]`, written by the product's recorder. `recorder/narrate.ts` is the reference helper; products copy it into their e2e helpers.
 
 ## Voice rules
