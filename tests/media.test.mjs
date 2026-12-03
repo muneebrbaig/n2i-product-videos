@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { outputStem, relink } from "../scripts/build.mjs";
+import { tempDir } from "./helpers.mjs";
+import { concatArgs, coverArgs, cutArgs, freeName, loudnessArgs, pushInArgs, run } from "../scripts/lib/media.mjs";
+
+test("freeName never returns an existing file", () => {
+  const taken = new Set(["/o/a.mp4", "/o/a-v2.mp4"]);
+  const exists = (f) => taken.has(f);
+  assert.equal(freeName("/o/b.mp4", exists), "/o/b.mp4");
+  assert.equal(freeName("/o/a.mp4", exists), "/o/a-v3.mp4");
+  assert.equal(freeName("/o/a-cover.jpg", exists), "/o/a-cover.jpg");
+});
+
+test("output names: English and delivery quality carry no suffix", () => {
+  assert.equal(outputStem("reader-launch-01", "9x16", "en", "delivery"), "reader-launch-01-9x16");
+  assert.equal(outputStem("reader-launch-01", "1x1", "ur", "draft"), "reader-launch-01-1x1-ur-draft");
+  assert.equal(outputStem("reader-launch-01", "16x9", "en", "looks"), "reader-launch-01-16x9-looks");
+});
+
+test("cut scales the phone recording to 886x1920 at 30 fps, no audio", () => {
+  const args = cutArgs("in.webm", 12.9, 5, "s2.mp4");
+  assert.deepEqual(args.slice(0, 9), ["-v", "error", "-y", "-ss", "12.9", "-t", "5", "-i", "in.webm"]);
+  assert.equal(args[args.indexOf("-vf") + 1], "scale=886:1920:flags=lanczos,fps=30");
+  assert.ok(args.includes("-an"));
+  assert.equal(args.at(-1), "s2.mp4");
+});
+
+test("a crop filter runs before the scale", () => {
+  const args = cutArgs("help.mp4", 26.8, 3.5, "s8.mp4", "crop=887:1790:96:130");
+  assert.equal(args[args.indexOf("-vf") + 1], "crop=887:1790:96:130,scale=886:1920:flags=lanczos,fps=30");
+});
+
+test("concat joins every input in order", () => {
+  const args = concatArgs(["a.mp4", "b.mp4", "c.mp4"], "s.mp4");
+  assert.equal(args[args.indexOf("-filter_complex") + 1], "[0:v][1:v][2:v]concat=n=3:v=1[v]");
+});
+
+test("push-in matches the hand-built title shot (1.25% zoom per second, 4 s)", () => {
+  const args = pushInArgs("still.png", 4, { rate: 0.0125, focusY: 0.18 }, "s1.mp4");
+  const vf = args[args.indexOf("-vf") + 1];
+  assert.match(vf, /^zoompan=z='1\+0\.000416\d*\*on'/);
+  assert.match(vf, /y='ih\*0\.18-\(ih\*0\.18\/zoom\)'/);
+  assert.match(vf, /:d=120:s=886x1920:fps=30$/);
+});
+
+test("loudness pass copies video and targets -16 LUFS", () => {
+  const args = loudnessArgs("raw.mp4", "out.mp4");
+  assert.equal(args[args.indexOf("-c:v") + 1], "copy");
+  assert.match(args[args.indexOf("-af") + 1], /^loudnorm=I=-16:/);
+});
+
+test("cover grabs one frame at the given time", () => {
+  assert.deepEqual(coverArgs("v.mp4", 2, "c.jpg"), ["-v", "error", "-y", "-ss", "2", "-i", "v.mp4", "-frames:v", "1", "-q:v", "2", "c.jpg"]);
+});
+
+test("relink replaces an earlier link to a folder, so a second build run works", () => {
+  const dir = tempDir();
+  const a = join(dir, "a"), b = join(dir, "b"), link = join(dir, "link");
+  mkdirSync(a);
+  mkdirSync(b);
+  relink(a, link);
+  relink(b, link);
+  assert.equal(readlinkSync(link), b);
+  assert.ok(existsSync(a), "the old target folder is left alone");
+});
+
+test("relink refuses to replace a real folder", () => {
+  const dir = tempDir();
+  mkdirSync(join(dir, "real"));
+  assert.throws(() => relink(dir, join(dir, "real")), /not a link/);
+});
+
+test("run returns output, or an empty string when output goes to the terminal", () => {
+  assert.equal(run("echo", ["hi"]), "hi\n");
+  assert.equal(run("true", [], { stdio: ["ignore", "inherit", "inherit"] }), "");
+});

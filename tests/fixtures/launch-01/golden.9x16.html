@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+html,body{width:1080px;height:1920px}
+#root{width:1080px;height:1920px}
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow:hidden;background:#062a28}
+#root{position:absolute;left:0;top:0;overflow:hidden;font-family:'Inter',sans-serif;color:#fff}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,rgba(212,175,55,.10),transparent 55%),linear-gradient(160deg,#0f5e59 0%,#0b3f3c 55%,#062a28 100%)}
+.frame{position:absolute;background:#070d0c;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 2px rgba(245,247,246,.12)}
+.screen{position:absolute;overflow:hidden;background:#0c1312}
+.screen video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.co{position:absolute;display:flex;z-index:10}
+.cap{position:absolute;display:flex;z-index:40}
+.co-in{opacity:0}
+.cap-in{opacity:0;text-align:center;text-wrap:balance;color:#fff;font-weight:700;background:rgba(6,34,32,.94);box-shadow:0 0 0 2px rgba(212,175,55,.55)}
+.title .bar,.co .bar{height:8px;width:96px;background:#d4af37;border-radius:4px;margin-bottom:24px}
+.end{position:absolute;inset:0}
+.end-bg{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 30%,rgba(212,175,55,.14),transparent 60%),linear-gradient(160deg,#0f5e59 0%,#0b3f3c 60%,#062a28 100%)}
+.end-c{position:absolute;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0}
+.end-c img{border-radius:22%;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.end-c h2{font-weight:700;color:#fff}
+.end-c .sub{font-weight:700;color:#d4af37}
+.end-c .url{font-weight:800;background:#f5f7f6;color:#0b3f3c;border-radius:999px;white-space:nowrap}
+.brand{position:absolute;display:flex;align-items:center;z-index:1}
+.brand img{border-radius:22%}
+.brand b{font-weight:800;color:#fff}
+
+
+.frame{left:146px;top:118px;width:788px;height:1675px;border-radius:92px}
+.screen{left:14px;top:14px;width:760px;height:1647px;border-radius:78px}
+.co{left:156px;width:768px;justify-content:center;align-items:flex-start;top:290px;height:110px}
+.co .bar{display:none}
+.co-in{background:rgba(6,34,32,.94);border:3px solid #d4af37;border-radius:70px;padding:16px 40px;font-size:52px;font-weight:700;line-height:1.1}
+.co.title{height:400px}
+.co.title .co-in{border-radius:48px;padding:44px 40px 40px;font-size:76px;font-weight:800;line-height:1.08;text-align:center;width:768px}
+.co.title .bar{display:block;margin:0 auto 26px}
+.cap{left:156px;top:1030px;width:768px;height:216px;align-items:flex-end;justify-content:center}
+.cap-in{width:768px;font-size:40px;line-height:1.22;padding:20px 28px;border-radius:34px}
+.end-c{top:290px;width:1080px;height:700px}
+.end-c img{width:180px;margin-bottom:36px}
+.end-c h2{font-size:58px;margin-bottom:14px}
+.end-c .sub{font-size:38px;margin-bottom:48px}
+.end-c .url{font-size:60px;padding:20px 40px}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="42" data-width="1080" data-height="1920">
+  <div class="bg"></div>
+  
+  <div class="frame" id="frame"><div class="screen">
+    <video id="v1" class="clip" src="assets/clips/s1.mp4" muted playsinline data-start="0" data-duration="4" data-track-index="1"></video>
+    <video id="v2" class="clip" src="assets/clips/s2.mp4" muted playsinline data-start="4" data-duration="5" data-track-index="1"></video>
+    <video id="v3" class="clip" src="assets/clips/s3.mp4" muted playsinline data-start="9" data-duration="5" data-track-index="1"></video>
+    <video id="v4" class="clip" src="assets/clips/s4.mp4" muted playsinline data-start="14" data-duration="4.5" data-track-index="1"></video>
+    <video id="v5" class="clip" src="assets/clips/s5.mp4" muted playsinline data-start="18.5" data-duration="6" data-track-index="1"></video>
+    <video id="v6" class="clip" src="assets/clips/s6.mp4" muted playsinline data-start="24.5" data-duration="5" data-track-index="1"></video>
+    <video id="v7" class="clip" src="assets/clips/s7.mp4" muted playsinline data-start="29.5" data-duration="4.5" data-track-index="1"></video>
+    <video id="v8" class="clip" src="assets/clips/s8.mp4" muted playsinline data-start="34" data-duration="3.5" data-track-index="1"></video>
+  </div></div>
+  <div id="co1" class="clip co title" data-start="0" data-duration="3.9" data-track-index="2"><div class="co-in" id="co1-in"><div class="bar"></div>Read every day.<br>Understand<br>every page.</div></div>
+  <div id="co2" class="clip co" data-start="4.2" data-duration="4.8" data-track-index="2"><div class="co-in" id="co2-in">Original + translation</div></div>
+  <div id="co3" class="clip co" data-start="9.2" data-duration="4.8" data-track-index="2"><div class="co-in" id="co3-in">Understand it</div></div>
+  <div id="co4" class="clip co" data-start="14.2" data-duration="4.3" data-track-index="2"><div class="co-in" id="co4-in">Recall</div></div>
+  <div id="co5" class="clip co" data-start="18.7" data-duration="5.8" data-track-index="2"><div class="co-in" id="co5-in">Print view</div></div>
+  <div id="co6" class="clip co" data-start="24.7" data-duration="4.8" data-track-index="2"><div class="co-in" id="co6-in">Works offline</div></div>
+  <div id="co7" class="clip co" data-start="29.7" data-duration="4.3" data-track-index="2"><div class="co-in" id="co7-in">Daily target</div></div>
+  <div class="clip end" id="end" data-start="37" data-duration="5" data-track-index="4" style="z-index:30">
+    <div class="end-bg" id="end-bg"></div>
+    <div class="end-c" id="end-c">
+      <img src="assets/logo.png" alt="">
+      <h2>Reader by Example Co</h2>
+      <div class="sub">Free · No app store needed</div>
+      <div class="url">reader.example.com</div>
+    </div>
+  </div>
+  <div id="cap1" class="clip cap" data-start="0" data-duration="4" data-track-index="3"><div class="cap-in" id="cap1-in">Read a little every day, and understand what you read</div></div>
+  <div id="cap2" class="clip cap" data-start="4" data-duration="5" data-track-index="3"><div class="cap-in" id="cap2-in">Every page in the original, with its translation right below</div></div>
+  <div id="cap3" class="clip cap" data-start="9" data-duration="5" data-track-index="3"><div class="cap-in" id="cap3-in">An overview of each section, then a short quiz</div></div>
+  <div id="cap4" class="clip cap" data-start="14" data-duration="4.5" data-track-index="3"><div class="cap-in" id="cap4-in">Learn a few lines at a time with Recall</div></div>
+  <div id="cap5" class="clip cap" data-start="18.5" data-duration="6" data-track-index="3"><div class="cap-in" id="cap5-in">Prefer the printed page? The print view is here too</div></div>
+  <div id="cap6" class="clip cap" data-start="24.5" data-duration="5" data-track-index="3"><div class="cap-in" id="cap6-in">No internet? Your reading keeps going</div></div>
+  <div id="cap7" class="clip cap" data-start="29.5" data-duration="4.5" data-track-index="3"><div class="cap-in" id="cap7-in">Set a daily target, and see every day you read</div></div>
+  <div id="cap8" class="clip cap" data-start="34" data-duration="6.4" data-track-index="3"><div class="cap-in" id="cap8-in">Reader is free. Open reader.example.com and add it to your home screen</div></div>
+  <audio id="vo-01" src="assets/vo/vo-01.mp3" data-start="0.2" data-duration="3.912" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-02" src="assets/vo/vo-02.mp3" data-start="4.4" data-duration="3.888" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-03" src="assets/vo/vo-03.mp3" data-start="9.4" data-duration="3.432" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-04" src="assets/vo/vo-04.mp3" data-start="14.4" data-duration="3" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-05" src="assets/vo/vo-05.mp3" data-start="18.9" data-duration="4.2" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-06" src="assets/vo/vo-06.mp3" data-start="24.9" data-duration="2.76" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-07" src="assets/vo/vo-07.mp3" data-start="29.9" data-duration="3.672" data-volume="1" data-track-index="5"></audio>
+  <audio id="vo-08" src="assets/vo/vo-08.mp3" data-start="34.5" data-duration="5.28" data-volume="1" data-track-index="5"></audio>
+</div>
+<script>
+window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({ paused: true });
+gsap.set("#co1-in",{opacity:1});
+tl.fromTo("#co1-in .bar",{scaleX:0,transformOrigin:"0% 50%"},{scaleX:1,duration:0.6,ease:"power2.out"},0.2);
+tl.to("#co1-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},3.58);
+gsap.set("#cap1-in",{opacity:1});
+tl.to("#cap1-in",{opacity:0,duration:0.25,ease:"power1.in"},3.7);
+tl.fromTo("#v2",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},4);
+tl.fromTo("#co2-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},4.2);
+tl.to("#co2-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},8.68);
+tl.fromTo("#cap2-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},4.1);
+tl.to("#cap2-in",{opacity:0,duration:0.25,ease:"power1.in"},8.7);
+tl.fromTo("#v3",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},9);
+tl.fromTo("#co3-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},9.2);
+tl.to("#co3-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},13.68);
+tl.fromTo("#cap3-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},9.1);
+tl.to("#cap3-in",{opacity:0,duration:0.25,ease:"power1.in"},13.7);
+tl.fromTo("#v4",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},14);
+tl.fromTo("#co4-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},14.2);
+tl.to("#co4-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},18.18);
+tl.fromTo("#cap4-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},14.1);
+tl.to("#cap4-in",{opacity:0,duration:0.25,ease:"power1.in"},18.2);
+tl.fromTo("#v5",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},18.5);
+tl.fromTo("#co5-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},18.7);
+tl.to("#co5-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},24.18);
+tl.fromTo("#cap5-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},18.6);
+tl.to("#cap5-in",{opacity:0,duration:0.25,ease:"power1.in"},24.2);
+tl.fromTo("#v6",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},24.5);
+tl.fromTo("#co6-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},24.7);
+tl.to("#co6-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},29.18);
+tl.fromTo("#cap6-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},24.6);
+tl.to("#cap6-in",{opacity:0,duration:0.25,ease:"power1.in"},29.2);
+tl.fromTo("#v7",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},29.5);
+tl.fromTo("#co7-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},29.7);
+tl.to("#co7-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},33.68);
+tl.fromTo("#cap7-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},29.6);
+tl.to("#cap7-in",{opacity:0,duration:0.25,ease:"power1.in"},33.7);
+tl.fromTo("#v8",{opacity:0},{opacity:1,duration:0.22,ease:"power1.out"},34);
+tl.fromTo("#cap8-in",{opacity:0,y:14},{opacity:1,y:0,duration:0.3,ease:"power2.out"},34.1);
+tl.to("#cap8-in",{opacity:0,duration:0.25,ease:"power1.in"},40.1);
+tl.fromTo("#end-bg",{opacity:0},{opacity:1,duration:0.5,ease:"power1.inOut"},37);
+tl.fromTo("#end-c",{opacity:0,y:24},{opacity:1,y:0,duration:0.7,ease:"power2.out"},37.5);
+tl.fromTo("#frame",{scale:1},{scale:1.015,duration:37,ease:"none",transformOrigin:"50% 50%"},0);
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

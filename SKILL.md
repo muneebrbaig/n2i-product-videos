@@ -1,0 +1,140 @@
+---
+name: n2i-product-videos
+description: Plans, records and renders short product videos (how-to, single-feature and launch) for N2I products from real app recordings, using a per-video plan.json, a product profile and HyperFrames. Use when the user wants a product, feature, launch, help or how-to video, wants to re-render or re-voice an existing one, or wants a new aspect ratio or language of one.
+argument-hint: "[new | build <plan.json> | rebuild <video folder>] [product] [feature]"
+allowed-tools: Bash, Read, Write, Edit, Agent, Grep, Glob
+---
+
+# N2I Product Videos
+
+Short product videos from real app recordings. The thinking (angle, script, shot list) happens once, in a `plan.json` the user approves. Recording, cutting, voicing and rendering are code in this skill, run by cheap subagents.
+
+## Contents
+
+- Dynamic Context
+- Safety rules
+- Model split
+- Step 1: Ask
+- Step 2: Inventory
+- Step 3: Plan
+- Step 4: Preflight
+- Step 5: Record
+- Step 6: Build and review
+- Step 7: Report
+- Formats
+- Voice rules
+
+## Dynamic Context
+
+- Profile: !`f=$(find .claude -maxdepth 1 -name n2i-product-videos.json 2>/dev/null | head -1); echo "PROFILE=${f:-none}"`
+- Skill dir: !`D=.claude/skills/n2i-product-videos; [ -d "$D" ] || D="$HOME/.claude/skills/n2i-product-videos"; echo "SKILL_DIR=$D"`
+- Tools: !`for t in node ffmpeg ffprobe edge-tts npx; do command -v "$t" >/dev/null 2>&1 || printf 'missing:%s ' "$t"; done; echo "TOOLS=checked"`
+- Agents: !`D="$HOME/.claude/agents"; M=$(find -L "$HOME/.claude/skills/n2i-product-videos/agents" .claude/skills/n2i-product-videos/agents -name 'n2i-video-*.md' 2>/dev/null | while read -r f; do [ -e "$D/$(basename "$f")" ] || [ -e ".claude/agents/$(basename "$f")" ] || printf ' %s' "$(basename "$f" .md)"; done); if [ -z "$M" ]; then echo "AGENTS=ok"; else echo "AGENTS=missing:$M"; fi`
+
+> **Note:** the values above are detected context; the shell does not export them. Substitute the literal paths in later commands. With `PROFILE=none`, offer to write one from `<SKILL_DIR>/references/profile.example.json` before anything else, and show it to the user before saving. If `AGENTS=missing:` lists agents, tell the user once to run `<SKILL_DIR>/scripts/install-agents.sh`, and until then do the agents' work inline.
+
+## Safety rules
+
+- **Never overwrite an existing video, recording or plan.** Recordings go into a new folder (`record.mjs` refuses a non-empty one). Builds never replace a finished file: a repeat render gets `-v2`, `-v3`.
+- **Media stays out of git.** Recordings, voice, renders and covers live in the profile's `output` folder, outside the repo.
+- **Never read or print credential values.** The profile names keys; `record.mjs` loads them into the recorder's env. Do not `cat`, `grep` or `sed` the creds file. To check keys, run `preflight.mjs`.
+- **Ask before installing anything,** with the package, why, size and time. Name the missing tool from preflight; do not install it.
+- **Real screens only.** Product screens come from real recordings. No paid AI video, avatar or voice tools.
+- **Non-English narration needs people.** A fluent speaker reviews every line before release, after the project's narration review skill if it has one.
+- **Do not start or stop the user's app** unless they ask. Preflight prints the start command.
+
+## Model split
+
+- **Main session (Sonnet or stronger):** the questions, the angle, script, captions and callouts, Urdu lines, shot choices, and reviewing contact sheets. If the session runs on Haiku, hand copy and review to an `Agent` with `model: "sonnet"`.
+- **`n2i-video-recorder` (Haiku):** preflight, recording runs, cue sheets.
+- **`n2i-video-renderer` (Haiku):** builds and renders, file checks.
+
+## Step 1: Ask
+
+Ask only what the profile, the plan or the user has not answered. One message, at most five questions:
+
+1. Product (from the profile's `products`), and the feature or features.
+2. Type: `how-to` (help, one task end to end), `feature-short` (15–30 s, one feature) or `launch` (30–60 s, several features). Only `launch` is built today; for the others say so and offer `launch` with fewer shots.
+3. Audience and the one action they should take after watching.
+4. Platforms, which set the aspects: Reels, Shorts, TikTok and WhatsApp status take 9:16; feed posts 1:1; YouTube and the website 16:9.
+5. Narration language: English, Urdu or both.
+
+## Step 2: Inventory
+
+List what exists before planning anything new:
+
+- Recording scripts in the profile's `recording.scripts` folder, and the captions in each.
+- Existing videos and recordings under the profile's `videos` and `output` folders, with any `*.cues.json` beside them. Note which recordings are clean (`VIDEOS_CLEAN=1`, no caption band) and which have cues.
+- Earlier `plan.json` files under `output`.
+
+Report it as a short table: feature, script, clean recording (yes or no), cues (yes or no).
+
+## Step 3: Plan
+
+Create a new folder `<output>/<NN>-<slug>/` and write `plan.json` there (format in `scripts/lib/plan.mjs`; `tests/fixtures/launch-01/plan.json` is a full example). Set `"profile"` (relative path to the repo's profile) and `"product"`.
+
+- One shot per idea, 3–6 s each. The first shot is a title (`"title": true`) with a two- or three-line callout.
+- Captions under 90 characters. `say` is the spoken line when it should differ from the caption (spell out URLs: "example dot com").
+- Prefer `cue` sources over `from` times. A cue names the moment the product is on screen; a guessed time drifts when the recording changes.
+- Leave out `start`/`end` unless the timing must match an earlier cut: the build lays shots out from the measured voice.
+- Shots that need footage nobody has recorded go into a "to record" list with the script and the cue each needs.
+
+Show the user the shot list as a table (shot, screen, caption, callout, source) and the "to record" list. **Wait for approval before step 4.**
+
+Then check the plan without media: `node <SKILL_DIR>/scripts/build.mjs <plan.json> --until check`.
+
+## Step 4: Preflight
+
+Hand to `n2i-video-recorder` (or run inline):
+
+```bash
+node <SKILL_DIR>/scripts/preflight.mjs <PROFILE> --product <name> --lang en[,ur]
+```
+
+Every `FAIL` blocks recording. Tell the user what failed and the fix; for a down app give the start command it prints, and start it only if they ask. Voice failures block the build too.
+
+## Step 5: Record
+
+Only for shots on the "to record" list. Hand to `n2i-video-recorder`:
+
+```bash
+node <SKILL_DIR>/scripts/record.mjs <PROFILE> --product <name> --out <video folder>/raw-<YYYYMMDD> --script <path> [--script <path> ...]
+```
+
+- A script change needed for a new shot (a new caption, a `cue` name, waiting for the target screen) is copy and logic: write it in the main session, not in the recorder agent. Wait for the target state, not any state: `await expect(page.getByTestId('chapter-2-summary')).toBeVisible()` before the caption that names it.
+- The recorder returns each recording's cues and a cue sheet (`<name>.cues.jpg`). **Look at every sheet.** Each frame must show what its caption says. A blank, loading or error screen ("This section couldn't be loaded") means the take is unusable: fix the cause and record again into a new folder.
+- Point the plan's `paths.recordings` at the new folder.
+
+## Step 6: Build and review
+
+Hand to `n2i-video-renderer`:
+
+```bash
+node <SKILL_DIR>/scripts/build.mjs <plan.json> --quality draft
+```
+
+The build stops on a timing problem (a voice line running into the next, a gap between shots) and names the shot. Fix the plan, not the generated HTML.
+
+Review `<work>/sheet-<aspect>.jpg` for every aspect: captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
+
+## Step 7: Report
+
+Tell the user, in this order:
+
+- Files written (videos, covers, `.srt`), with paths.
+- What was checked by frame (cue sheets, render sheets) and what was checked by code (durations, sizes, loudness, speech in every voice clip).
+- What still needs a human ear: voice delivery and pronunciation, and every Urdu line.
+- Warnings the build printed.
+
+## Formats
+
+- **`plan.json`**: one per video, documented at the top of `scripts/lib/plan.mjs`.
+- **Profile** (`.claude/n2i-product-videos.json`): brand, voices, app bring-up, credential key names, recording command and folders. See `references/profile.example.json` and `scripts/lib/profile.mjs`.
+- **Cues** (`<recording>.cues.json`): `[{ id, text, startMs, endMs }]`, written by the product's recorder. `recorder/narrate.ts` is the reference helper; products copy it into their e2e helpers.
+
+## Voice rules
+
+- English: `en-US-AvaMultilingualNeural` unless the profile says otherwise. Urdu: `ur-PK-UzmaNeural`. A voice must match the narration language; the build refuses an English voice for Urdu, which reads Urdu as Arabic.
+- edge-tts fails now and then without an error (an empty clip). The build retries and checks every clip for speech; preflight checks each voice once.
+- Voice lengths are measured, never typed in. Changing a line or a voice regenerates only that clip.
+- Voice settings go on the run command or in the profile, never inside a recording script.

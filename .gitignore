@@ -1,0 +1,27 @@
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+node_modules/
+
+# Media stays out of git: recordings, voice, renders and covers live in each product's output folder.
+*.mp4
+*.webm
+*.mov
+*.mp3
+*.wav
+*.m4a
+*.jpg
+*.jpeg
+*.png
+*.srt
+out/
+work/
+
+# Golden subtitle files used by the tests are text, not media.
+!tests/fixtures/**/*.srt
+
+# Internal planning notes; not part of the published skill.
+docs/

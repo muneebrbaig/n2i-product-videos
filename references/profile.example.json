@@ -1,0 +1,38 @@
+{
+  "products": {
+    "reader": {
+      "brand": {
+        "name": "Reader",
+        "byline": "by Example Co",
+        "url": "reader.example.com",
+        "cta": "Free · No app store needed",
+        "logo": "frontend/src/assets/tenants/reader/icon-512.png",
+        "colors": { "brand": "#0f5e59", "deep": "#0b3f3c", "dark": "#062a28", "accent": "#d4af37", "light": "#f5f7f6", "panel": "#062220" }
+      },
+      "voices": { "en": "en-US-AvaMultilingualNeural", "ur": "ur-PK-UzmaNeural" },
+      "app": {
+        "cwd": ".",
+        "start": "./start.sh all",
+        "env": { "DOTNET_ROOT": "~/.dotnet", "PATH": "~/.dotnet:$PATH" },
+        "baseUrl": "http://localhost:5050",
+        "backend": "Which backend to record against, and why: for example the local dev backend with its secrets loaded, because a throwaway test instance has no content to show.",
+        "tools": ["dotnet"],
+        "checks": [{ "run": "dotnet --list-runtimes", "expect": "Microsoft\\.AspNetCore\\.App 10\\." }]
+      },
+      "credentials": {
+        "file": ".env.creds.bak",
+        "keys": ["LOCAL_SUPERADMIN_USER", "LOCAL_SUPERADMIN_PASSWORD"],
+        "env": { "E2E_SUPERADMIN_USERNAME": "LOCAL_SUPERADMIN_USER", "E2E_SUPERADMIN_PASSWORD": "LOCAL_SUPERADMIN_PASSWORD" }
+      },
+      "recording": {
+        "cwd": "e2e",
+        "scripts": "e2e/videos/reader",
+        "run": "npx playwright test -c playwright.videos.config.ts {script}",
+        "env": { "E2E_BASE_URL": "{baseUrl}", "VIDEOS_OUT_DIR": "{out}", "VIDEOS_CLEAN": "1", "VIDEOS_VOICE": "1", "VIDEOS_VOICE_ENGINE": "edge", "VIDEOS_VOICE_NAME": "{voice}", "VIDEOS_LANG": "{lang}" },
+        "viewport": "phone"
+      },
+      "videos": "../docs/videos/reader",
+      "output": "../docs/videos/reader/marketing"
+    }
+  }
+}

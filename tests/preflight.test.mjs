@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { credentialEnv, credentialValue, missingKeys } from "../scripts/lib/creds.mjs";
+import { contactSheet, cueTimes, sheetColumns, shotTimes } from "../scripts/lib/sheet.mjs";
+import { probeSize } from "../scripts/lib/media.mjs";
+import { failed, preflight } from "../scripts/preflight.mjs";
+import { checkOutDir, fillTemplate, recordingRun } from "../scripts/record.mjs";
+import { tempDir } from "./helpers.mjs";
+import { writeFileSync } from "node:fs";
+
+const CREDS = "# Local\n# LOCAL_USER=superadmin\nLOCAL_PASSWORD='s3cret'\nEMPTY=\n";
+
+const PROFILE = {
+  voices: { en: "en-US-AvaMultilingualNeural" },
+  app: {
+    cwd: "/repo", start: "./start.sh all secrets=true", env: { DOTNET_ROOT: "~/.dotnet" },
+    baseUrl: "http://localhost:5050", tools: ["vault"],
+    checks: [{ run: "dotnet --list-runtimes", expect: "AspNetCore\\.App 10\\." }],
+  },
+  credentials: { file: "/repo/.env.creds.bak", keys: ["LOCAL_USER", "LOCAL_PASSWORD"], env: { E2E_USER: "LOCAL_USER" } },
+  recording: {
+    cwd: "/repo/e2e", scripts: "/repo/e2e/videos/reader",
+    run: "npx playwright test -c playwright.videos.config.ts {script}",
+    env: { E2E_BASE_URL: "{baseUrl}", VIDEOS_OUT_DIR: "{out}", VIDEOS_VOICE_NAME: "{voice}", VIDEOS_LANG: "{lang}", P: "${HOME}/x" },
+  },
+};
+
+// Everything healthy unless a test overrides one dependency.
+const healthy = (over = {}) => ({
+  which: () => true,
+  exec: () => "Microsoft.AspNetCore.App 10.0.1 [/h/.dotnet]",
+  status: async () => 200,
+  voice: () => null,
+  readText: () => CREDS,
+  exists: () => true,
+  ...over,
+});
+
+const byCheck = (results) => Object.fromEntries(results.map((r) => [r.check, r]));
+
+test("a healthy product passes every check", async () => {
+  const results = await preflight(PROFILE, { langs: ["en"] }, healthy());
+  assert.equal(failed(results), false);
+  const checks = byCheck(results);
+  for (const name of ["tool ffmpeg", "tool vault", "env dotnet --list-runtimes", "credentials", "app", "recording scripts", "voice en"]) {
+    assert.equal(checks[name]?.status, "PASS", name);
+  }
+});
+
+test("the wrong runtime fails with the profile's env applied", async () => {
+  let seenEnv;
+  const results = await preflight(PROFILE, {}, healthy({ exec: (_c, env) => ((seenEnv = env), "Microsoft.AspNetCore.App 11.0.0") }));
+  assert.equal(byCheck(results)["env dotnet --list-runtimes"].status, "FAIL");
+  assert.equal(seenEnv.DOTNET_ROOT, `${process.env.HOME}/.dotnet`);
+});
+
+test("a down app fails and names the start command; nothing is started", async () => {
+  const err = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+  const results = await preflight(PROFILE, {}, healthy({ status: async () => { throw err; } }));
+  assert.match(byCheck(results).app.detail, /did not answer \(ECONNREFUSED\); start it with: \.\/start\.sh all secrets=true/);
+});
+
+test("missing tools, credential keys and voices are reported by name only", async () => {
+  const results = await preflight(PROFILE, { langs: ["en", "ur"] }, healthy({
+    which: (t) => t !== "vault",
+    readText: () => "# LOCAL_USER=superadmin\n",
+    voice: () => "clip is silent (peak -91 dB)",
+  }));
+  const c = byCheck(results);
+  assert.match(c["tool vault"].detail, /ask the user before installing/);
+  assert.equal(c.credentials.detail, "missing keys: LOCAL_PASSWORD");
+  assert.match(c["voice en"].detail, /silent/);
+  assert.match(c["voice ur"].detail, /ur-PK-UzmaNeural: clip is silent/);
+  assert.doesNotMatch(JSON.stringify(results), /superadmin|s3cret/);
+});
+
+test("--no-voice skips the network call and says so", async () => {
+  let called = false;
+  const results = await preflight(PROFILE, { voice: false }, healthy({ voice: () => (called = true) }));
+  assert.equal(called, false);
+  assert.equal(byCheck(results)["voice en"].status, "WARN");
+});
+
+test("credential values: commented, quoted and empty entries", () => {
+  assert.equal(credentialValue(CREDS, "LOCAL_USER"), "superadmin");
+  assert.equal(credentialValue(CREDS, "LOCAL_PASSWORD"), "s3cret");
+  assert.equal(credentialValue(CREDS, "EMPTY"), undefined);
+  assert.deepEqual(missingKeys(CREDS, ["LOCAL_USER", "EMPTY", "NOPE"]), ["EMPTY", "NOPE"]);
+  const file = join(tempDir(), ".env.creds.bak");
+  writeFileSync(file, CREDS);
+  assert.deepEqual(credentialEnv(file, { E2E_PASSWORD: "LOCAL_PASSWORD" }, {}), { E2E_PASSWORD: "s3cret" });
+  assert.deepEqual(credentialEnv(file, { E2E_PASSWORD: "LOCAL_PASSWORD" }, { E2E_PASSWORD: "env" }), { E2E_PASSWORD: "env" });
+  assert.throws(() => credentialEnv(file, { X: "NOPE" }, {}), /credential NOPE not found/);
+});
+
+test("recording run fills the profile's placeholders and leaves $VARS to the shell env", () => {
+  const spec = recordingRun(PROFILE, { scripts: ["videos/reader/03-library.video.ts", "videos/reader/09 x.ts"], out: "/o/raw-2", lang: "en" });
+  assert.equal(spec.cwd, "/repo/e2e");
+  assert.equal(spec.command, "npx playwright test -c playwright.videos.config.ts videos/reader/03-library.video.ts 'videos/reader/09 x.ts'");
+  assert.equal(spec.env.E2E_BASE_URL, "http://localhost:5050");
+  assert.equal(spec.env.VIDEOS_OUT_DIR, "/o/raw-2");
+  assert.equal(spec.env.VIDEOS_VOICE_NAME, "en-US-AvaMultilingualNeural");
+  assert.equal(spec.env.P, `${process.env.HOME}/x`);
+  assert.equal(spec.env.DOTNET_ROOT, `${process.env.HOME}/.dotnet`);
+  assert.equal(spec.env.E2E_USER, undefined, "credentials are added only at run time");
+  assert.equal(recordingRun(PROFILE, { scripts: ["a.ts"], out: "/o", lang: "ur" }).env.VIDEOS_VOICE_NAME, "ur-PK-UzmaNeural");
+  assert.throws(() => recordingRun(PROFILE, { scripts: [], out: "/o" }), /at least one --script/);
+});
+
+test("placeholders: unknown names are errors", () => {
+  assert.equal(fillTemplate("{a}-${HOME}-{b}", { a: 1, b: 2 }), "1-${HOME}-2");
+  assert.throws(() => fillTemplate("{nope}", {}), /unknown placeholder \{nope\}/);
+});
+
+test("recording refuses a folder that already holds a take", () => {
+  assert.doesNotThrow(() => checkOutDir("/new", () => false));
+  assert.doesNotThrow(() => checkOutDir("/empty", () => true, () => [".DS_Store"]));
+  assert.throws(() => checkOutDir("/raw", () => true, () => ["02-today.webm"]), /not empty; record into a new folder/);
+});
+
+test("sheet times: middle of each shot and of the end card; middle of each cue", () => {
+  const timeline = { shots: [{ start: 0, end: 4 }, { start: 4, end: 9 }], endCard: { contentAt: 9.5 }, duration: 14 };
+  assert.deepEqual(shotTimes(timeline), [2, 6.5, 11.75]);
+  assert.deepEqual(cueTimes([{ startMs: 1000, endMs: 4000 }, { startMs: 49100, endMs: 53400 }]), [2.5, 51.25]);
+  assert.deepEqual([1, 4, 5, 9].map(sheetColumns), [1, 4, 3, 5]);
+});
+
+test("contact sheet tiles one frame per time", { skip: !hasFfmpeg() }, () => {
+  const dir = tempDir();
+  const video = join(dir, "v.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=3", "-pix_fmt", "yuv420p", video]);
+  const sheet = contactSheet(video, [0.5, 1.5, 2.5], join(dir, "s.jpg"), { width: 100 });
+  assert.ok(existsSync(sheet));
+  assert.deepEqual(probeSize(sheet), { w: 3 * 100 + 4 * 6, h: 76 + 2 * 6 });
+});
+
+function hasFfmpeg() {
+  try {
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}

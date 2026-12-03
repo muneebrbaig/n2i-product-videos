@@ -1,0 +1,34 @@
+// Contact sheets: one image with a frame per moment, for a person or a stronger model to check by eye
+// (is the target screen on show at each cue, is any shot blank, does the layout hold).
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "./media.mjs";
+
+// The middle of each shot and of the end card, for a rendered video.
+export function shotTimes(timeline) {
+  const r = (n) => Math.round(n * 100) / 100;
+  return [...timeline.shots.map((s) => r((s.start + s.end) / 2)), r((timeline.endCard.contentAt + timeline.duration) / 2)];
+}
+
+// The middle of each cue, for a raw recording: the frame the editor would cut on.
+export const cueTimes = (cues) => cues.map((c) => Math.round((c.startMs + c.endMs) / 2) / 1000);
+
+export const sheetColumns = (n) => Math.min(n, n <= 4 ? n : Math.ceil(n / 2));
+
+// Frames at `times` (seconds), `width` px wide each, tiled in rows of `columns` into `out` (jpg).
+export function contactSheet(video, times, out, { width = 270, columns = sheetColumns(times.length) } = {}) {
+  if (!times.length) throw new Error("contact sheet needs at least one time");
+  const dir = mkdtempSync(join(tmpdir(), "n2i-sheet-"));
+  try {
+    times.forEach((t, i) => {
+      run("ffmpeg", ["-v", "error", "-y", "-ss", String(t), "-i", video, "-frames:v", "1", "-vf", `scale=${width}:-2`, join(dir, `f${String(i).padStart(3, "0")}.png`)]);
+    });
+    const rows = Math.ceil(times.length / columns);
+    run("ffmpeg", ["-v", "error", "-y", "-framerate", "1", "-i", join(dir, "f%03d.png"), "-vf", `tile=${columns}x${rows}:padding=6:margin=6:color=white`, "-frames:v", "1", "-q:v", "3", out]);
+    return out;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

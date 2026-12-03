@@ -1,0 +1,90 @@
+{
+  "id": "reader-launch-01",
+  "template": "launch",
+  "brand": {
+    "name": "Reader",
+    "byline": "by Example Co",
+    "url": "reader.example.com",
+    "logo": "logo.png",
+    "colors": {
+      "brand": "#0f5e59",
+      "deep": "#0b3f3c",
+      "dark": "#062a28",
+      "accent": "#d4af37",
+      "light": "#f5f7f6",
+      "panel": "#062220"
+    }
+  },
+  "lang": "en",
+  "aspects": ["9x16", "1x1", "16x9"],
+  "paths": { "recordings": "raw-dev", "work": "build", "out": "out" },
+  "duration": 42,
+  "endCard": { "start": 37, "contentAt": 37.5, "sub": "Free · No app store needed" },
+  "cover": { "at": 2 },
+  "shots": [
+    {
+      "id": "title", "start": 0, "end": 4, "voAt": 0.2, "title": true,
+      "caption": "Read a little every day, and understand what you read",
+      "say": "Read a little every day, and understand what you read.",
+      "callout": ["Read every day.", "Understand", "every page."],
+      "source": { "still": { "recording": "03-the-library-and-the-reader", "at": 49.2 } }
+    },
+    {
+      "id": "reader", "start": 4, "end": 9, "voAt": 4.4,
+      "caption": "Every page in the original, with its translation right below",
+      "say": "Every page in the original, with its translation right below.",
+      "callout": "Original + translation",
+      "source": { "recording": "03-the-library-and-the-reader", "from": 12.9 }
+    },
+    {
+      "id": "overview", "start": 9, "end": 14, "voAt": 9.4,
+      "caption": "An overview of each section, then a short quiz",
+      "say": "An overview of each section, then a short quiz.",
+      "callout": "Understand it",
+      "source": [
+        { "recording": "09-overview-and-quizzes", "from": 13.0 },
+        { "recording": "09-overview-and-quizzes", "from": 28.5 }
+      ]
+    },
+    {
+      "id": "recall", "start": 14, "end": 18.5, "voAt": 14.4,
+      "caption": "Learn a few lines at a time with Recall",
+      "say": "Learn a few lines at a time, with Recall.",
+      "callout": "Recall",
+      "source": { "recording": "08-recall", "from": 25.5 }
+    },
+    {
+      "id": "print", "start": 18.5, "end": 24.5, "voAt": 18.9,
+      "caption": "Prefer the printed page? The print view is here too",
+      "say": "Prefer the printed page? The print view is here too.",
+      "callout": "Print view",
+      "source": { "recording": "07-print-view", "from": 17.0 }
+    },
+    {
+      "id": "offline", "start": 24.5, "end": 29.5, "voAt": 24.9,
+      "caption": "No internet? Your reading keeps going",
+      "say": "No internet? Your reading keeps going.",
+      "callout": "Works offline",
+      "source": [
+        { "recording": "06-reading-offline", "from": 35.0 },
+        { "recording": "06-reading-offline", "from": 57.0 }
+      ]
+    },
+    {
+      "id": "target", "start": 29.5, "end": 34, "voAt": 29.9,
+      "caption": "Set a daily target, and see every day you read",
+      "say": "Set a daily target, and see every day you read.",
+      "callout": "Daily target",
+      "source": { "recording": "02-the-today-tab", "from": 30.0 }
+    },
+    {
+      "id": "install", "start": 34, "end": 37.5, "voAt": 34.5, "capEnd": 40.4,
+      "caption": "Reader is free. Open reader.example.com and add it to your home screen",
+      "say": "Reader is free. Open reader dot example dot com, and add it to your home screen.",
+      "source": {
+        "file": "../../01-install-on-iphone.mp4", "from": 26.8,
+        "filter": "crop=887:1790:96:130,pad=887:1920:0:130:white"
+      }
+    }
+  ]
+}

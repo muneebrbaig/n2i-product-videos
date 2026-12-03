@@ -1,0 +1,56 @@
+// Cue contract: a recording <name>.webm ships <name>.cues.json next to it, written by the recorder:
+//   [{ "id": "chapter-2-summary", "text": "Here is the chapter summary", "startMs": 49100, "endMs": 53400 }, ...]
+// startMs/endMs are when the caption was on screen, measured from the start of the video.
+// A shot that names a cue starts at the cue (plus "offset" seconds) instead of a guessed time.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const cuesPath = (recordingsDir, recording) => join(recordingsDir, `${recording}.cues.json`);
+
+export function parseCues(raw, file) {
+  if (!Array.isArray(raw)) throw new Error(`${file}: expected a list of cues`);
+  const seen = new Set();
+  raw.forEach((c, i) => {
+    const where = `${file} cue ${i + 1}`;
+    if (typeof c.id !== "string" || !c.id) throw new Error(`${where}: needs an "id"`);
+    if (seen.has(c.id)) throw new Error(`${where}: duplicate id "${c.id}"`);
+    seen.add(c.id);
+    if (!Number.isFinite(c.startMs) || !Number.isFinite(c.endMs) || c.startMs < 0 || c.endMs < c.startMs) {
+      throw new Error(`${where} (${c.id}): needs startMs <= endMs, both in milliseconds`);
+    }
+  });
+  return raw;
+}
+
+export function readCues(file) {
+  if (!existsSync(file)) throw new Error(`no cue file ${file}; re-record with a recorder that writes cues, or use "from"`);
+  return parseCues(JSON.parse(readFileSync(file, "utf8")), file);
+}
+
+// Fills in "from" (and "cueEnd") for every segment or still that names a cue. Mutates the plan.
+// loadCues(recording) returns that recording's cue list; it is called once per recording.
+export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.paths.recordings, rec))) {
+  const cache = new Map();
+  const cues = (rec) => {
+    if (!cache.has(rec)) cache.set(rec, loadCues(rec));
+    return cache.get(rec);
+  };
+  const resolve = (seg, where) => {
+    if (seg.cue == null) return;
+    const cue = cues(seg.recording).find((c) => c.id === seg.cue);
+    if (!cue) throw new Error(`${where}: cue "${seg.cue}" is not in ${seg.recording}.cues.json`);
+    seg.from = cue.startMs / 1000 + seg.offset;
+    seg.cueEnd = cue.endMs / 1000;
+  };
+  for (const shot of plan.shots) {
+    if (shot.source.kind === "still") {
+      const st = shot.source.still;
+      resolve(st, shot.where);
+      if (st.cue != null) st.at = st.from;
+    } else {
+      shot.source.segments.forEach((seg) => resolve(seg, shot.where));
+    }
+  }
+  return plan;
+}
