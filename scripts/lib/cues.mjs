@@ -23,6 +23,24 @@ export function parseCues(raw, file) {
   return raw;
 }
 
+// Problems with cues that fall past the end of a recording of `lengthS` seconds. Playwright's webm
+// recorder loses the last 2-3 s, so the recorder can log a cue the saved video no longer holds.
+// A cue whose middle is past the end has no frame on the cue sheet; one whose end is past it cannot
+// fill a shot that runs to its end.
+export function cueWarnings(cues, lengthS) {
+  const s = (ms) => (ms / 1000).toFixed(1);
+  const lengthMs = lengthS * 1000;
+  return cues.flatMap((c) => {
+    const mid = (c.startMs + c.endMs) / 2;
+    if (mid >= lengthMs) return [`cue ${c.id}: its middle (${s(mid)} s) is past the end of the recording (${lengthS.toFixed(1)} s), so the sheet has no frame for it`];
+    if (c.endMs > lengthMs) return [`cue ${c.id}: ends at ${s(c.endMs)} s, past the end of the recording (${lengthS.toFixed(1)} s)`];
+    return [];
+  });
+}
+
+// The cues whose middle is inside a recording of `lengthS` seconds: the ones a cue sheet can show.
+export const cuesInRecording = (cues, lengthS) => cues.filter((c) => (c.startMs + c.endMs) / 2 < lengthS * 1000);
+
 export function readCues(file) {
   if (!existsSync(file)) throw new Error(`no cue file ${file}; re-record with a recorder that writes cues, or use "from"`);
   return parseCues(JSON.parse(readFileSync(file, "utf8")), file);
@@ -30,15 +48,27 @@ export function readCues(file) {
 
 // Fills in "from" (and "cueEnd") for every segment or still that names a cue. Mutates the plan.
 // loadCues(recording) returns that recording's cue list; it is called once per recording.
-export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.paths.recordings, rec))) {
+// With skipUnrecorded, a recording that does not exist yet (no video and no cue file, as when the
+// plan is checked before anything is recorded) is left unresolved instead of failing.
+// Returns the names of the recordings whose cues were not checked.
+export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.paths.recordings, rec)), {
+  skipUnrecorded = false,
+  recorded = (rec) => existsSync(cuesPath(plan.paths.recordings, rec)) || existsSync(join(plan.paths.recordings, `${rec}.webm`)),
+} = {}) {
   const cache = new Map();
+  const unchecked = new Set();
   const cues = (rec) => {
-    if (!cache.has(rec)) cache.set(rec, loadCues(rec));
+    if (!cache.has(rec)) cache.set(rec, skipUnrecorded && !recorded(rec) ? null : loadCues(rec));
     return cache.get(rec);
   };
   const resolve = (seg, where) => {
     if (seg.cue == null) return;
-    const cue = cues(seg.recording).find((c) => c.id === seg.cue);
+    const list = cues(seg.recording);
+    if (!list) {
+      unchecked.add(seg.recording);
+      return;
+    }
+    const cue = list.find((c) => c.id === seg.cue);
     if (!cue) throw new Error(`${where}: cue "${seg.cue}" is not in ${seg.recording}.cues.json`);
     seg.from = cue.startMs / 1000 + seg.offset;
     seg.cueEnd = cue.endMs / 1000;
@@ -52,5 +82,5 @@ export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.pat
       shot.source.segments.forEach((seg) => resolve(seg, shot.where));
     }
   }
-  return plan;
+  return [...unchecked];
 }

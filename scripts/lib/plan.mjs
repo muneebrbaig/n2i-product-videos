@@ -4,7 +4,7 @@
 // {
 //   "id": "reader-launch-01",               // file name stem for every output
 //   "template": "launch",
-//   "profile": "../../.claude/n2i-product-videos.json",   // optional: brand, voices, output folder
+//   "profile": "../../.claude/n2i-product-videos/profile.json",   // optional: brand, voices, output folder
 //   "product": "reader",                    // which product, when the profile lists several
 //   "brand": { ... },                       // optional: overrides the profile's brand
 //   "lang": "en",                           // narration language; --lang overrides

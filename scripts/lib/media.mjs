@@ -2,7 +2,7 @@
 // so tests can check them; run() and probeDuration() call the tools.
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 
 // Phone recordings (390x844 viewport) are scaled to the composition's screen size.
@@ -63,12 +63,24 @@ export function probeSize(file) {
   return { w, h };
 }
 
+const version = (file, v) => {
+  const ext = extname(file);
+  return v === 1 ? file : `${join(dirname(file), basename(file, ext))}-v${v}${ext}`;
+};
+
 // Never overwrite: "a.mp4" if free, else "a-v2.mp4", "a-v3.mp4", ...
 export function freeName(file, exists = existsSync) {
-  if (!exists(file)) return file;
-  const ext = extname(file), stem = join(dirname(file), basename(file, ext));
-  for (let v = 2; ; v++) {
-    const candidate = `${stem}-v${v}${ext}`;
-    if (!exists(candidate)) return candidate;
+  for (let v = 1; ; v++) {
+    if (!exists(version(file, v))) return version(file, v);
   }
+}
+
+// Writes a text output under freeName, unless the newest version already there holds the same text:
+// a repeat build with unchanged subtitles then adds no "-v2" copy. Returns { file, written }.
+export function writeNewVersion(file, text, { exists = existsSync, read = (f) => readFileSync(f, "utf8"), write = writeFileSync } = {}) {
+  let v = 1;
+  while (exists(version(file, v))) v++;
+  if (v > 1 && read(version(file, v - 1)) === text) return { file: version(file, v - 1), written: false };
+  write(version(file, v), text);
+  return { file: version(file, v), written: true };
 }

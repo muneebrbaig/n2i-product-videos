@@ -106,7 +106,7 @@ For a project install, use the two commands under "Bundled into a project", and 
 
 ## Set up a product
 
-Each product repo gets one profile, `.claude/n2i-product-videos.json`. It holds what every video of the product shares:
+Each product repo gets one profile, `.claude/n2i-product-videos/profile.json` (the older `.claude/n2i-product-videos.json` still works). It holds what every video of the product shares:
 
 - **Brand:** name, byline, URL, call to action, logo, six colors.
 - **Voices** per language.
@@ -117,13 +117,21 @@ Each product repo gets one profile, `.claude/n2i-product-videos.json`. It holds 
 
 A repo with several products lists them under `products`, and each plan names its `product`. Copy [references/profile.example.json](references/profile.example.json) and edit it. On first use in a repo without a profile, the skill offers to write one with you.
 
+Values that differ per machine (output folders, `app.env` such as `DOTNET_ROOT`, a different `app.start`) go in an optional `profile.local.json` beside the profile. It is deep-merged over the profile: objects key by key, strings and lists replace. Paths may start with `~/`. Keep it out of git by adding this line to the product repo's `.gitignore`:
+
+```
+.claude/n2i-product-videos/profile.local.json
+```
+
+See [references/profile.local.example.json](references/profile.local.example.json).
+
 Recording scripts stay in the product repo, because they depend on the app's fixtures and logins. [recorder/narrate.ts](recorder/narrate.ts) is a reference Playwright helper to copy into the product's e2e helpers. It provides the caption bar, cursor and click ripple, clean mode (`VIDEOS_CLEAN=1`, no caption bar), optional voice, and the cue file below.
 
 ## Commands
 
 ```bash
-node scripts/preflight.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] [--lang en,ur] [--no-voice]
-node scripts/record.mjs <repo>/.claude/n2i-product-videos.json [--product NAME] --out <new folder> --script <path> [--script <path> ...]
+node scripts/preflight.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] [--lang en,ur] [--no-voice]
+node scripts/record.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] --out <new folder> --script <path> [--script <path> ...]
 node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quality draft|looks|standard|delivery] \
   [--until check|vo|html|clips] [--vo-dir DIR]
 ```
@@ -131,10 +139,11 @@ node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quali
 - **`preflight`** starts nothing. When the app is down it prints the profile's start command.
 - **`record`**:
   - refuses a folder that already holds files, so no earlier take is overwritten
+  - records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N`, or deleted with `--discard-failed`
   - loads credentials into the recorder's environment without printing them
-  - writes `<recording>.cues.jpg`, one frame per caption
+  - writes `<recording>.cues.jpg`, one frame per caption, and warns about any cue past the end of the recording
 - **`build`** runs in stages and stops at the first problem, naming the shot:
-  1. **check:** reads the plan, the profile and any cue files the shots name.
+  1. **check:** reads the plan, the profile and any cue files the shots name. Before anything is recorded it skips the missing cue files and says so.
   2. **vo:** voices every line with edge-tts, retries failed or silent clips, measures each clip and lays out the timeline. A line that would run into the next one stops the build.
   3. **html:** writes one HyperFrames composition per aspect, and the `.srt`.
   4. **clips:** cuts each shot from its recording (phone screens at 886x1920, 30 fps).

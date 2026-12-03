@@ -18,7 +18,10 @@ const PROFILE = {
   app: {
     cwd: "/repo", start: "./start.sh all secrets=true", env: { DOTNET_ROOT: "~/.dotnet" },
     baseUrl: "http://localhost:5050", tools: ["vault"],
-    checks: [{ run: "dotnet --list-runtimes", expect: "AspNetCore\\.App 10\\." }],
+    checks: [
+      { run: "dotnet --list-runtimes", expect: "AspNetCore\\.App 10\\." },
+      { get: "/assets/runtime-config.json", expect: "localhost:5050/api" },
+    ],
   },
   credentials: { file: "/repo/.env.creds.bak", keys: ["LOCAL_USER", "LOCAL_PASSWORD"], env: { E2E_USER: "LOCAL_USER" } },
   recording: {
@@ -33,6 +36,7 @@ const healthy = (over = {}) => ({
   which: () => true,
   exec: () => "Microsoft.AspNetCore.App 10.0.1 [/h/.dotnet]",
   status: async () => 200,
+  get: async () => ({ status: 200, body: '{"apiUrl":"http://localhost:5050/api","e2e":true}' }),
   voice: () => null,
   readText: () => CREDS,
   exists: () => true,
@@ -45,7 +49,7 @@ test("a healthy product passes every check", async () => {
   const results = await preflight(PROFILE, { langs: ["en"] }, healthy());
   assert.equal(failed(results), false);
   const checks = byCheck(results);
-  for (const name of ["tool ffmpeg", "tool vault", "env dotnet --list-runtimes", "credentials", "app", "recording scripts", "voice en"]) {
+  for (const name of ["tool ffmpeg", "tool vault", "env dotnet --list-runtimes", "credentials", "app", "http GET /assets/runtime-config.json", "recording scripts", "voice en"]) {
     assert.equal(checks[name]?.status, "PASS", name);
   }
 });
@@ -61,6 +65,28 @@ test("a down app fails and names the start command; nothing is started", async (
   const err = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
   const results = await preflight(PROFILE, {}, healthy({ status: async () => { throw err; } }));
   assert.match(byCheck(results).app.detail, /did not answer \(ECONNREFUSED\); start it with: \.\/start\.sh all secrets=true/);
+});
+
+test("http checks: a wrongly started app fails even though it answers", async () => {
+  const seen = [];
+  const get = (body, status = 200) => async (url) => (seen.push(url), { status, body });
+  const check = async (deps) => byCheck(await preflight(PROFILE, {}, healthy(deps)))["http GET /assets/runtime-config.json"];
+  const wrongApi = await check({ get: get('{"apiUrl":"https://api.example.com"}') });
+  assert.equal(wrongApi.status, "FAIL");
+  assert.match(wrongApi.detail, /does not match \/localhost:5050\/api\/; was the app started with the right settings\? Start command: \.\/start\.sh all/);
+  assert.equal(seen[0], "http://localhost:5050/assets/runtime-config.json", "a path is fetched from app.baseUrl");
+  assert.match((await check({ get: get("not found", 404) })).detail, /answered 404/);
+  const down = await check({ get: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); } });
+  assert.match(down.detail, /did not answer \(ECONNREFUSED\)/);
+});
+
+test("http checks: an absolute URL is fetched as is; a path without baseUrl fails clearly", async () => {
+  const seen = [];
+  const profile = { ...PROFILE, app: { checks: [{ get: "http://localhost:4200/env.js", expect: "e2e" }, { get: "/x", expect: "y" }] } };
+  const results = byCheck(await preflight(profile, { voice: false }, healthy({ get: async (url) => (seen.push(url), { status: 200, body: "e2e" }) })));
+  assert.deepEqual(seen, ["http://localhost:4200/env.js"]);
+  assert.equal(results["http GET http://localhost:4200/env.js"].status, "PASS");
+  assert.match(results["http GET /x"].detail, /needs app.baseUrl/);
 });
 
 test("missing tools, credential keys and voices are reported by name only", async () => {
@@ -121,9 +147,16 @@ test("recording refuses a folder that already holds a take", () => {
   assert.throws(() => checkOutDir("/raw", () => true, () => ["02-today.webm"]), /not empty; record into a new folder/);
 });
 
-test("sheet times: middle of each shot and of the end card; middle of each cue", () => {
-  const timeline = { shots: [{ start: 0, end: 4 }, { start: 4, end: 9 }], endCard: { contentAt: 9.5 }, duration: 14 };
-  assert.deepEqual(shotTimes(timeline), [2, 6.5, 11.75]);
+test("sheet times: 40% into each segment, middle of the end card; middle of each cue", () => {
+  const timeline = {
+    shots: [
+      { start: 0, end: 4, segments: [] }, // a still
+      { start: 4, end: 9, segments: [{ length: 5 }] },
+      { start: 9, end: 15, segments: [{ length: 2 }, { length: 4 }] }, // two joined sources: a frame from each
+    ],
+    endCard: { contentAt: 15.5 }, duration: 20,
+  };
+  assert.deepEqual(shotTimes(timeline), [1.6, 6, 9.8, 12.6, 17.75]);
   assert.deepEqual(cueTimes([{ startMs: 1000, endMs: 4000 }, { startMs: 49100, endMs: 53400 }]), [2.5, 51.25]);
   assert.deepEqual([1, 4, 5, 9].map(sheetColumns), [1, 4, 3, 5]);
 });
@@ -135,6 +168,14 @@ test("contact sheet tiles one frame per time", { skip: !hasFfmpeg() }, () => {
   const sheet = contactSheet(video, [0.5, 1.5, 2.5], join(dir, "s.jpg"), { width: 100 });
   assert.ok(existsSync(sheet));
   assert.deepEqual(probeSize(sheet), { w: 3 * 100 + 4 * 6, h: 76 + 2 * 6 });
+});
+
+test("contact sheet fails on a time past the end instead of dropping the frame", { skip: !hasFfmpeg() }, () => {
+  const dir = tempDir();
+  const video = join(dir, "v.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=2", "-pix_fmt", "yuv420p", video]);
+  assert.throws(() => contactSheet(video, [0.5, 5], join(dir, "s.jpg"), { width: 100 }), /no frame at 5 s .* past the end/);
+  assert.equal(existsSync(join(dir, "s.jpg")), false);
 });
 
 function hasFfmpeg() {

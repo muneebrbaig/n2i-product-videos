@@ -3,19 +3,22 @@
 // then makes a contact sheet per recording from its cue file so each cue's frame can be checked.
 //
 //   node scripts/record.mjs <profile.json> [--product NAME] --out DIR --script <path> [--script <path> ...]
-//                           [--lang en] [--voice NAME]
+//                           [--lang en] [--voice NAME] [--discard-failed]
 //
 // --script is relative to the profile's recording.cwd (for example videos/reader/03-library.video.ts).
 // --out must be a new or empty folder: recorders name files after the test title and would overwrite
-// an earlier take. Credentials are loaded from the creds file by key name and passed to the recorder's
-// env; their values are never printed.
+// an earlier take. The take is recorded into a hidden folder beside --out and moved to --out only when
+// the run passes (exit 0 and at least one recording). A failed take is kept as <out>-failed-1, -2, ...
+// for a look, or deleted with --discard-failed, so a retry can use the same --out.
+// Credentials are loaded from the creds file by key name and passed to the recorder's env; their
+// values are never printed.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { parseCues } from "./lib/cues.mjs";
+import { cueWarnings, cuesInRecording, parseCues } from "./lib/cues.mjs";
 import { credentialEnv } from "./lib/creds.mjs";
 import { probeDuration } from "./lib/media.mjs";
 import { voiceFor, DEFAULT_VOICES } from "./lib/plan.mjs";
@@ -55,43 +58,101 @@ export function checkOutDir(dir, exists = existsSync, list = readdirSync) {
   }
 }
 
+// A take is recorded here first: beside --out, so keeping it is a rename on the same disk.
+export const stagingDir = (out, pid = process.pid) => join(dirname(out), `.${basename(out)}.recording-${pid}`);
+
+// "<out>-failed-1", "-failed-2", ...: the first name not taken.
+export function failedDir(out, exists = existsSync) {
+  for (let n = 1; ; n++) {
+    const dir = `${out}-failed-${n}`;
+    if (!exists(dir)) return dir;
+  }
+}
+
+// Moves a finished take out of its staging folder: to `out` when it passed, else to <out>-failed-N,
+// or nowhere with `discard`. Returns where it went, or null when it was deleted.
+export function settleTake(staging, out, passed, { discard = false } = {}) {
+  if (passed) {
+    // checkOutDir let through only a missing folder or one holding dotfiles (.DS_Store).
+    rmSync(out, { recursive: true, force: true });
+    renameSync(staging, out);
+    return out;
+  }
+  if (discard) {
+    rmSync(staging, { recursive: true, force: true });
+    return null;
+  }
+  const dir = failedDir(out);
+  renameSync(staging, dir);
+  return dir;
+}
+
+const recordings = (dir) => readdirSync(dir).filter((f) => /\.(webm|mp4)$/.test(f)).sort();
+
+// One recording's length, cues, cue sheet and warnings, as report lines.
+function describeRecording(video) {
+  const name = basename(video);
+  const cueFile = video.replace(/\.[^.]+$/, ".cues.json");
+  const length = probeDuration(video);
+  const line = [`${name}: ${length.toFixed(1)} s`];
+  if (existsSync(cueFile)) {
+    const cues = parseCues(JSON.parse(readFileSync(cueFile, "utf8")), cueFile);
+    const shown = cuesInRecording(cues, length);
+    const sheet = shown.length ? contactSheet(video, cueTimes(shown), video.replace(/\.[^.]+$/, ".cues.jpg")) : null;
+    line.push(`${cues.length} cues`, sheet ? `sheet ${sheet} (${shown.length} frames)` : "no sheet");
+    for (const c of cues) line.push(`\n    ${c.id} ${(c.startMs / 1000).toFixed(1)}-${(c.endMs / 1000).toFixed(1)} s: ${c.text}`);
+    for (const w of cueWarnings(cues, length)) line.push(`\n    WARN ${w}`);
+  } else line.push("WARN no cue file; is the recorder writing cues?");
+  return line.join(", ").replace(/, \n/g, "\n");
+}
+
 function main(argv) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
       product: { type: "string" }, out: { type: "string" }, script: { type: "string", multiple: true },
-      lang: { type: "string", default: "en" }, voice: { type: "string" },
+      lang: { type: "string", default: "en" }, voice: { type: "string" }, "discard-failed": { type: "boolean" },
     },
   });
   if (positionals.length !== 1 || !values.out || !values.script) {
-    throw new Error("usage: record.mjs <profile.json> [--product NAME] --out DIR --script PATH [--script PATH ...] [--lang en] [--voice NAME]");
+    throw new Error("usage: record.mjs <profile.json> [--product NAME] --out DIR --script PATH [--script PATH ...] [--lang en] [--voice NAME] [--discard-failed]");
   }
   const profile = loadProfile(positionals[0], values.product);
   const out = resolve(values.out);
   checkOutDir(out);
-  mkdirSync(out, { recursive: true });
-  const runSpec = recordingRun(profile, { scripts: values.script, out, lang: values.lang, voice: values.voice });
+  const staging = stagingDir(out);
+  const runSpec = recordingRun(profile, { scripts: values.script, out: staging, lang: values.lang, voice: values.voice });
   const creds = profile.credentials?.file ? credentialEnv(profile.credentials.file, profile.credentials.env) : {};
   console.error(`record: ${runSpec.command}\n  in ${runSpec.cwd}\n  env ${Object.keys(runSpec.env).join(", ")}${Object.keys(creds).length ? `, ${Object.keys(creds).join(", ")} (from ${profile.credentials.file})` : ""}`);
-  const res = spawnSync(runSpec.command, {
-    cwd: runSpec.cwd, shell: true, stdio: ["ignore", "inherit", "inherit"],
-    env: { ...process.env, ...runSpec.env, ...creds },
-  });
-  const videos = readdirSync(out).filter((f) => /\.(webm|mp4)$/.test(f)).sort();
-  for (const name of videos) {
-    const video = join(out, name);
-    const cueFile = video.replace(/\.[^.]+$/, ".cues.json");
-    const line = [`${name}: ${probeDuration(video).toFixed(1)} s`];
-    if (existsSync(cueFile)) {
-      const cues = parseCues(JSON.parse(readFileSync(cueFile, "utf8")), cueFile);
-      const sheet = cues.length ? contactSheet(video, cueTimes(cues), video.replace(/\.[^.]+$/, ".cues.jpg")) : null;
-      line.push(`${cues.length} cues`, sheet ? `sheet ${sheet}` : "no sheet");
-      for (const c of cues) line.push(`\n    ${c.id} ${(c.startMs / 1000).toFixed(1)}-${(c.endMs / 1000).toFixed(1)} s: ${c.text}`);
-    } else line.push("WARN no cue file; is the recorder writing cues?");
-    console.log(line.join(", ").replace(/, \n/g, "\n"));
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  let res;
+  try {
+    res = spawnSync(runSpec.command, {
+      cwd: runSpec.cwd, shell: true, stdio: ["ignore", "inherit", "inherit"],
+      env: { ...process.env, ...runSpec.env, ...creds },
+    });
+  } catch (e) {
+    settleTake(staging, out, false, { discard: values["discard-failed"] });
+    throw e;
   }
-  if (!videos.length) console.log(`no recordings in ${out}`);
-  return res.status ?? 1;
+  const passed = res.status === 0 && recordings(staging).length > 0;
+  const dir = settleTake(staging, out, passed, { discard: values["discard-failed"] });
+  if (passed) console.log(`take kept in ${dir}`);
+  else if (dir) console.log(`FAILED take (exit ${res.status ?? res.signal}) kept in ${dir}; record again with the same --out`);
+  else console.log(`FAILED take (exit ${res.status ?? res.signal}) deleted (--discard-failed)`);
+  if (!dir) return res.status || 1;
+  const videos = recordings(dir);
+  for (const name of videos) {
+    try {
+      console.log(describeRecording(join(dir, name)));
+    } catch (e) {
+      // A failed take can hold a cut-off file; report it and go on.
+      console.log(`${name}: WARN could not read it (${e.message.split("\n")[0]})`);
+    }
+  }
+  if (!videos.length) console.log(`no recordings in ${dir}`);
+  return passed ? 0 : res.status || 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

@@ -6,16 +6,18 @@
 //                          [--until check|vo|html|clips] [--vo-dir DIR]
 //
 // --until stops after a stage: check (plan and cues only), vo (voice + timing), html, clips.
+// check works before anything is recorded: cues of a recording that does not exist yet are skipped.
 // --vo-dir uses existing vo-01.mp3 ... clips from DIR instead of generating them (they are still checked).
 // Existing files in the output folder are never overwritten: a new render gets a -v2, -v3 ... suffix.
+// Subtitles that match the newest .srt already there are not written again.
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { render as renderLaunch } from "../templates/launch.mjs";
 import { resolveCues } from "./lib/cues.mjs";
-import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, probeDuration, probeSize, pushInArgs, run } from "./lib/media.mjs";
+import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, probeDuration, probeSize, pushInArgs, run, writeNewVersion } from "./lib/media.mjs";
 import { loadPlan } from "./lib/plan.mjs";
 import { contactSheet, shotTimes } from "./lib/sheet.mjs";
 import { toSrt } from "./lib/text.mjs";
@@ -125,7 +127,7 @@ function renderStage(plan, timeline, hf, aspects, quality, html) {
     if (size.w !== want.w || size.h !== want.h) throw new Error(`${video}: ${size.w}x${size.h}, expected ${want.w}x${want.h}`);
     const cover = freeName(join(plan.paths.out, `${stem}-cover.jpg`));
     run("ffmpeg", coverArgs(video, plan.cover.at, cover));
-    // Review copy, not a deliverable: one frame from the middle of each shot and the end card.
+    // Review copy, not a deliverable: one frame per segment of each shot, and the end card.
     const sheet = contactSheet(video, shotTimes(timeline), join(plan.paths.work, `sheet-${aspect}.jpg`));
     log(`sheet ${aspect}: ${sheet}`);
     outputs.push(video, cover);
@@ -148,10 +150,12 @@ export function main(argv) {
   const { plan, warnings } = loadPlan(positionals[0], { lang: values.lang });
   const aspects = values.aspect ? values.aspect.split(",") : plan.aspects;
   for (const a of aspects) if (!SIZES[a]) throw new Error(`unknown aspect "${a}"`);
-  resolveCues(plan);
+  // A plan is checked before anything is recorded; only the later stages need every cue.
+  const unchecked = resolveCues(plan, undefined, { skipUnrecorded: stop("check") });
   warnings.forEach((w) => log(`warning: ${w}`));
+  if (unchecked.length) log(`cues not checked: no recording yet (${unchecked.join(", ")})`);
   log(`plan ${plan.id}: ${plan.shots.length} shots, ${plan.lang} voice ${plan.voice}`);
-  if (stop("check")) return { plan };
+  if (stop("check")) return { plan, unchecked };
 
   const work = plan.paths.work;
   mkdirSync(work, { recursive: true });
@@ -180,9 +184,9 @@ export function main(argv) {
   if (stop("clips")) return { plan, timeline, html };
 
   const outputs = renderStage(plan, timeline, hf, aspects, values.quality, html);
-  const srtOut = freeName(join(plan.paths.out, `${plan.id}${srtSuffix}.srt`));
-  copyFileSync(srt, srtOut);
-  outputs.push(srtOut);
+  const subs = writeNewVersion(join(plan.paths.out, `${plan.id}${srtSuffix}.srt`), readFileSync(srt, "utf8"));
+  if (!subs.written) log(`subtitles unchanged: ${subs.file}`);
+  outputs.push(subs.file);
   log(`done:\n  ${outputs.join("\n  ")}`);
   return { plan, timeline, html, outputs };
 }
