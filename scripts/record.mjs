@@ -9,7 +9,8 @@
 // --out must be a new or empty folder: recorders name files after the test title and would overwrite
 // an earlier take. The take is recorded into a hidden folder beside --out and moved to --out only when
 // the run passes (exit 0 and at least one recording). A failed take is kept as <out>-failed-1, -2, ...
-// for a look, or deleted with --discard-failed, so a retry can use the same --out.
+// for a look, or deleted with --discard-failed, so a retry can use the same --out. Ctrl-C stops the
+// recorder and still settles the take; a take whose run was killed outright is settled by the next run.
 // Credentials are loaded from the creds file by key name and passed to the recorder's env; their
 // values are never printed.
 
@@ -60,6 +61,31 @@ export function checkOutDir(dir, exists = existsSync, list = readdirSync) {
 
 // A take is recorded here first: beside --out, so keeping it is a rename on the same disk.
 export const stagingDir = (out, pid = process.pid) => join(dirname(out), `.${basename(out)}.recording-${pid}`);
+
+export function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM"; // alive, but another user's
+  }
+}
+
+// Staging folders that earlier runs for the same --out left behind when they were killed (SIGKILL, a
+// crash, a closed terminal): their process is gone. They are settled like any failed take.
+export function staleStagings(out, { list = readdirSync, alive = processAlive } = {}) {
+  const prefix = `.${basename(out)}.recording-`;
+  let names;
+  try {
+    names = list(dirname(out));
+  } catch {
+    return [];
+  }
+  return names
+    .filter((n) => n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length)) && !alive(Number(n.slice(prefix.length))))
+    .sort()
+    .map((n) => join(dirname(out), n));
+}
 
 // "<out>-failed-1", "-failed-2", ...: the first name not taken.
 export function failedDir(out, exists = existsSync) {
@@ -120,10 +146,17 @@ function main(argv) {
   const profile = loadProfile(positionals[0], values.product);
   const out = resolve(values.out);
   checkOutDir(out);
+  for (const old of staleStagings(out)) {
+    const dir = settleTake(old, out, false, { discard: values["discard-failed"] });
+    console.log(`interrupted earlier take ${dir ? `kept in ${dir}` : "deleted (--discard-failed)"}`);
+  }
   const staging = stagingDir(out);
   const runSpec = recordingRun(profile, { scripts: values.script, out: staging, lang: values.lang, voice: values.voice });
   const creds = profile.credentials?.file ? credentialEnv(profile.credentials.file, profile.credentials.env) : {};
   console.error(`record: ${runSpec.command}\n  in ${runSpec.cwd}\n  env ${Object.keys(runSpec.env).join(", ")}${Object.keys(creds).length ? `, ${Object.keys(creds).join(", ")} (from ${profile.credentials.file})` : ""}`);
+  // Ctrl-C reaches the recorder too. Outliving it lets the take be settled below instead of left hidden.
+  const keepAlive = () => {};
+  process.on("SIGINT", keepAlive);
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
   let res;
@@ -135,6 +168,8 @@ function main(argv) {
   } catch (e) {
     settleTake(staging, out, false, { discard: values["discard-failed"] });
     throw e;
+  } finally {
+    process.off("SIGINT", keepAlive);
   }
   const passed = res.status === 0 && recordings(staging).length > 0;
   const dir = settleTake(staging, out, passed, { discard: values["discard-failed"] });

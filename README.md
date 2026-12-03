@@ -139,7 +139,7 @@ node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quali
 - **`preflight`** starts nothing. When the app is down it prints the profile's start command.
 - **`record`**:
   - refuses a folder that already holds files, so no earlier take is overwritten
-  - records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N`, or deleted with `--discard-failed`
+  - records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N`, or deleted with `--discard-failed`. Ctrl-C still settles the take, and the next run settles one left by a killed run
   - loads credentials into the recorder's environment without printing them
   - writes `<recording>.cues.jpg`, one frame per caption, and warns about any cue past the end of the recording
 - **`build`** runs in stages and stops at the first problem, naming the shot:

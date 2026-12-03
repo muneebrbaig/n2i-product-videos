@@ -1,11 +1,11 @@
 // record.mjs records each take into a hidden folder beside --out and keeps it only when the run passes.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { failedDir, settleTake, stagingDir } from "../scripts/record.mjs";
+import { failedDir, processAlive, settleTake, stagingDir, staleStagings } from "../scripts/record.mjs";
 import { tempDir, writeJson } from "./helpers.mjs";
 
 const RECORD = fileURLToPath(new URL("../scripts/record.mjs", import.meta.url));
@@ -48,6 +48,18 @@ test("a failed take is kept as <out>-failed-N, or deleted with discard; --out st
   assert.deepEqual(readdirSync(root).sort(), ["raw-failed-1", "raw-failed-2"]);
 });
 
+test("stale staging folders: same --out, numeric pid, process gone", () => {
+  const names = [".raw.recording-11", ".raw.recording-22", ".raw-2.recording-11", ".raw.recording-x", "raw", ".rawx.recording-11"];
+  const stale = staleStagings("/v/raw", { list: () => names, alive: (pid) => pid === 22 });
+  assert.deepEqual(stale, ["/v/.raw.recording-11"]);
+  assert.deepEqual(staleStagings("/nope/raw", { list: () => { throw new Error("ENOENT"); } }), []);
+});
+
+test("processAlive: this process is, a finished one is not", () => {
+  assert.equal(processAlive(process.pid), true);
+  assert.equal(processAlive(spawnSync("true").pid), false);
+});
+
 // A repo with a profile whose recording command is `run`.
 function repo(run) {
   const root = tempDir();
@@ -79,6 +91,35 @@ test("record.mjs: --discard-failed deletes the take; a run with no recording fai
   assert.equal(res.status, 1);
   assert.match(res.stdout, /FAILED take \(exit 0\) deleted/);
   assert.deepEqual(readdirSync(root), [".claude"]);
+});
+
+test("record.mjs: a take left hidden by a killed run is settled by the next run", () => {
+  const { root, profile } = repo("exit 3");
+  const out = join(root, "raw");
+  take(stagingDir(out, spawnSync("true").pid), ["killed.webm"]);
+  const res = record(profile, out);
+  assert.match(res.stdout, /interrupted earlier take kept in .*raw-failed-1/);
+  assert.deepEqual(readdirSync(`${out}-failed-1`), ["killed.webm"]);
+  assert.ok(existsSync(`${out}-failed-2`), "this run's failed take comes after it");
+  assert.deepEqual(readdirSync(root).filter((f) => f.startsWith(".raw")), []);
+});
+
+test("record.mjs: Ctrl-C during a take still settles it", async () => {
+  const { root, profile } = repo("sleep 1; touch \"$VIDEOS_OUT_DIR/partial.webm\"; exit 130");
+  const out = join(root, "raw");
+  const child = spawn("node", [RECORD, profile, "--out", out, "--script", "a.ts"], { stdio: "ignore" });
+  // The staging folder appears once record.mjs listens for Ctrl-C.
+  const poll = setInterval(() => {
+    if (readdirSync(root).some((f) => f.startsWith(".raw.recording-"))) {
+      clearInterval(poll);
+      child.kill("SIGINT");
+    }
+  }, 20);
+  const [code, signal] = await new Promise((done) => child.on("exit", (c, s) => done([c, s])));
+  assert.equal(signal, null, "record.mjs outlived the Ctrl-C");
+  assert.equal(code, 130);
+  assert.deepEqual(readdirSync(`${out}-failed-1`), ["partial.webm"]);
+  assert.deepEqual(readdirSync(root).filter((f) => f.startsWith(".raw")), []);
 });
 
 test("record.mjs: a passing run lands in --out", { skip: !hasFfmpeg() }, () => {

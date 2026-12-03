@@ -35,7 +35,7 @@ Short product videos from real app recordings. The thinking (angle, script, shot
 
 ## Safety rules
 
-- **Never overwrite an existing video, recording or plan.** Recordings go into a new folder (`record.mjs` refuses a non-empty one). It records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N` (or deleted with `--discard-failed`), so a retry reuses the same `--out`. Builds never replace a finished file: a repeat render gets `-v2`, `-v3`.
+- **Never overwrite an existing video, recording or plan.** Recordings go into a new folder (`record.mjs` refuses a non-empty one). It records into a hidden folder beside `--out` and moves the take there only when the run passes; a failed take is kept as `<out>-failed-N` (or deleted with `--discard-failed`), so a retry reuses the same `--out`. A take interrupted with Ctrl-C is settled the same way; one whose run was killed outright is settled by the next run for that `--out`. Builds never replace a finished file: a repeat render gets `-v2`, `-v3`.
 - **Media stays out of git.** Recordings, voice, renders and covers live in the profile's `output` folder, outside the repo.
 - **Never read or print credential values.** The profile names keys; `record.mjs` loads them into the recorder's env. Do not `cat`, `grep` or `sed` the creds file. To check keys, run `preflight.mjs`.
 - **Ask before installing anything,** with the package, why, size and time. Name the missing tool from preflight; do not install it.

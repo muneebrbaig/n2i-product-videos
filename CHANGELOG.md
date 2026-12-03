@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-03)
+
+### Recording
+- `record.mjs` no longer leaves a hidden staging folder behind. Ctrl-C stops the recorder, and the take is then settled like any failed one: kept as `<out>-failed-N`, or deleted with `--discard-failed`. A run that was killed outright (SIGKILL, a crash, a closed terminal) leaves its folder for the next run with the same `--out`, which settles it the same way before recording.
+
 ## 0.2.0 (2026-12-03)
 
 Fixes from the first full run against a live app: a 35 s 9:16 launch video with a new recording script of eight named cues, a cue-sheet review, a draft build and a standard-quality final.
