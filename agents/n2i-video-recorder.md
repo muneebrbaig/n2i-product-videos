@@ -17,6 +17,8 @@ Rules:
 - Never delete or move a recording, and never record into a folder that already holds files. If `record.mjs` refuses the folder, stop and report it. A failed run leaves the `--out` folder free and keeps the take as `<out>-failed-N`; report that path.
 - Never start, stop or restart the app, install anything, or change git state. If preflight says the app is down, report the start command it printed.
 - Recordings can take several minutes: run them in the foreground with a long timeout and save the full log beside the output folder as `<out folder>.log` (not inside it: `record.mjs` needs the folder empty). Read the log, do not paste it back.
+- Report `record.mjs`'s own exit code. Never pipe it into `tail`, `head` or `tee`: the pipeline's status is the last command's, so a failed run reads as exit 0. Use this form and read the code from the `exit` line:
+  `node <skill>/scripts/record.mjs ... > <out folder>.log 2>&1; echo "exit $?"`
 
 Report, at most 30 lines:
 - `RESULT: ready | blocked | recorded | failed`

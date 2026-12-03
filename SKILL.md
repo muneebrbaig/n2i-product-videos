@@ -81,7 +81,7 @@ Create a new folder `<output>/<NN>-<slug>/` and write `plan.json` there (format 
 
 Show the user the shot list as a table (shot, screen, caption, callout, source) and the "to record" list. **Wait for approval before step 4.**
 
-Then check the plan without media: `node <SKILL_DIR>/scripts/build.mjs <plan.json> --until check`.
+Then check the plan without media: `node <SKILL_DIR>/scripts/build.mjs <plan.json> --until check`. Before anything is recorded it checks everything else and prints `cues not checked: no recording yet` with the recordings still to make.
 
 ## Step 4: Preflight
 
@@ -104,7 +104,12 @@ node <SKILL_DIR>/scripts/record.mjs <PROFILE> --product <name> --out <video fold
 ```
 
 - A script change needed for a new shot (a new caption, a `cue` name, waiting for the target screen) is copy and logic: write it in the main session, not in the recorder agent. Wait for the target state, not any state: `await expect(page.getByTestId('chapter-2-summary')).toBeVisible()` before the caption that names it.
-- The recorder returns each recording's cues and a cue sheet (`<name>.cues.jpg`). **Look at every sheet.** Each frame must show what its caption says. A blank, loading or error screen ("This section couldn't be loaded") means the take is unusable: fix the cause and record again into a new folder. Delete `<out>-failed-N` folders once their cause is known.
+- Where the script lives: a recording script that will also serve as a help video stays in the product repo (the profile's `recording.scripts`). Plans, cues and media go in the output folder.
+- Warm slow caches (a search index, downloaded content) off camera, before the first caption: visit the screen once and wait for it to load, then start captioning. Shots are cut at cues, so the warm-up never reaches the video.
+- When a step is not in the cut, go straight to the next screen (`page.goto` the route) instead of tapping through it on camera.
+- Keep search terms narrow, so the result the shot needs appears in the first results without scrolling.
+- End the script with `await finishCues(page)`: it holds about 3 s after the last caption, because Playwright's webm recordings lose their last 2–3 s. A product that copied `recorder/narrate.ts` before 0.2.0 must copy the new `finishCues` and `await` it.
+- The recorder returns each recording's cues and a cue sheet (`<name>.cues.jpg`). **Look at every sheet.** Each frame must show what its caption says. A `WARN cue ...: past the end of the recording` line means the take lost that cue: record again. A blank, loading or error screen ("This section couldn't be loaded") means the take is unusable: fix the cause and record again into a new folder. A failed run keeps its take as `<out>-failed-N`; offer to delete those once their cause is known.
 - Point the plan's `paths.recordings` at the new folder.
 
 ## Step 6: Build and review

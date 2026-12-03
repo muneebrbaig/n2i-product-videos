@@ -70,6 +70,22 @@ test("dynamic context finds the profile folder first, then the older file, and t
   assert.equal(run(cwd), "PROFILE=.claude/n2i-product-videos/profile.json LOCAL=.claude/n2i-product-videos/profile.local.json");
 });
 
+test("Step 5 carries the recording guidance learned from real takes", () => {
+  const skill = read("SKILL.md");
+  const step5 = skill.slice(skill.indexOf("## Step 5: Record"), skill.indexOf("## Step 6"));
+  for (const rule of [/Warm slow caches .* off camera, before the first caption/, /go straight to the next screen/, /search terms narrow/,
+    /help video stays in the product repo.*Plans, cues and media go in the output folder/, /await finishCues\(page\)/, /<out>-failed-N/]) {
+    assert.match(step5, rule);
+  }
+});
+
+test("the recorder agent reports record.mjs's own exit code, never a pipeline's", () => {
+  const agent = read("agents/n2i-video-recorder.md");
+  assert.match(agent, /record\.mjs \.\.\. > <out folder>\.log 2>&1; echo "exit \$\?"/);
+  assert.match(agent, /Never pipe it into `tail`/);
+  assert.doesNotMatch(agent, /<out folder>\/record\.log/, "a log inside --out makes the folder non-empty");
+});
+
 test("install-agents.sh links every agent and is safe to re-run", () => {
   const home = tempDir();
   for (let i = 0; i < 2; i++) {
