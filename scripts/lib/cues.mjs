@@ -48,15 +48,27 @@ export function readCues(file) {
 
 // Fills in "from" (and "cueEnd") for every segment or still that names a cue. Mutates the plan.
 // loadCues(recording) returns that recording's cue list; it is called once per recording.
-export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.paths.recordings, rec))) {
+// With skipUnrecorded, a recording that does not exist yet (no video and no cue file, as when the
+// plan is checked before anything is recorded) is left unresolved instead of failing.
+// Returns the names of the recordings whose cues were not checked.
+export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.paths.recordings, rec)), {
+  skipUnrecorded = false,
+  recorded = (rec) => existsSync(cuesPath(plan.paths.recordings, rec)) || existsSync(join(plan.paths.recordings, `${rec}.webm`)),
+} = {}) {
   const cache = new Map();
+  const unchecked = new Set();
   const cues = (rec) => {
-    if (!cache.has(rec)) cache.set(rec, loadCues(rec));
+    if (!cache.has(rec)) cache.set(rec, skipUnrecorded && !recorded(rec) ? null : loadCues(rec));
     return cache.get(rec);
   };
   const resolve = (seg, where) => {
     if (seg.cue == null) return;
-    const cue = cues(seg.recording).find((c) => c.id === seg.cue);
+    const list = cues(seg.recording);
+    if (!list) {
+      unchecked.add(seg.recording);
+      return;
+    }
+    const cue = list.find((c) => c.id === seg.cue);
     if (!cue) throw new Error(`${where}: cue "${seg.cue}" is not in ${seg.recording}.cues.json`);
     seg.from = cue.startMs / 1000 + seg.offset;
     seg.cueEnd = cue.endMs / 1000;
@@ -70,5 +82,5 @@ export function resolveCues(plan, loadCues = (rec) => readCues(cuesPath(plan.pat
       shot.source.segments.forEach((seg) => resolve(seg, shot.where));
     }
   }
-  return plan;
+  return [...unchecked];
 }

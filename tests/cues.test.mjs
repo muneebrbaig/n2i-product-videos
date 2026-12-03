@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cueWarnings, cuesInRecording, cuesPath, parseCues, readCues, resolveCues } from "../scripts/lib/cues.mjs";
@@ -69,4 +70,25 @@ test("cues past the end of a recording are flagged: middle past the end, or only
   assert.deepEqual(cuesInRecording(cues, 35).map((c) => c.id), ["inside", "end-cut"]);
   assert.deepEqual(cueWarnings(cues, 40), []);
   assert.equal(cuesInRecording(cues, 40).length, 3);
+});
+
+test("before recording, cues of a recording that does not exist yet are skipped, not failed", () => {
+  const dir = tempDir();
+  writeJson(dir, "03.cues.json", CUES);
+  const { plan } = parsePlan(rawPlan({ paths: { recordings: "." }, shots: [
+    { caption: "a", source: { recording: "03", cue: "open" } },
+    { caption: "b", source: { recording: "07-search", cue: "results" } },
+    { caption: "c", source: { still: { recording: "07-search", cue: "verse" } } },
+  ] }), join(dir, "plan.json"));
+  assert.throws(() => resolveCues(plan), /no cue file .*07-search\.cues\.json/);
+  assert.deepEqual(resolveCues(plan, undefined, { skipUnrecorded: true }), ["07-search"]);
+  assert.equal(plan.shots[0].source.segments[0].from, 1, "recorded cues are still checked");
+  assert.equal(plan.shots[1].source.segments[0].from, undefined);
+});
+
+test("a recording without its cue file still fails the check", () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, "07-search.webm"), "x");
+  const { plan } = parsePlan(rawPlan({ paths: { recordings: "." }, shots: [{ caption: "a", source: { recording: "07-search", cue: "results" } }] }), join(dir, "plan.json"));
+  assert.throws(() => resolveCues(plan, undefined, { skipUnrecorded: true }), /no cue file .* re-record/);
 });

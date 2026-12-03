@@ -6,6 +6,7 @@
 //                          [--until check|vo|html|clips] [--vo-dir DIR]
 //
 // --until stops after a stage: check (plan and cues only), vo (voice + timing), html, clips.
+// check works before anything is recorded: cues of a recording that does not exist yet are skipped.
 // --vo-dir uses existing vo-01.mp3 ... clips from DIR instead of generating them (they are still checked).
 // Existing files in the output folder are never overwritten: a new render gets a -v2, -v3 ... suffix.
 
@@ -148,10 +149,12 @@ export function main(argv) {
   const { plan, warnings } = loadPlan(positionals[0], { lang: values.lang });
   const aspects = values.aspect ? values.aspect.split(",") : plan.aspects;
   for (const a of aspects) if (!SIZES[a]) throw new Error(`unknown aspect "${a}"`);
-  resolveCues(plan);
+  // A plan is checked before anything is recorded; only the later stages need every cue.
+  const unchecked = resolveCues(plan, undefined, { skipUnrecorded: stop("check") });
   warnings.forEach((w) => log(`warning: ${w}`));
+  if (unchecked.length) log(`cues not checked: no recording yet (${unchecked.join(", ")})`);
   log(`plan ${plan.id}: ${plan.shots.length} shots, ${plan.lang} voice ${plan.voice}`);
-  if (stop("check")) return { plan };
+  if (stop("check")) return { plan, unchecked };
 
   const work = plan.paths.work;
   mkdirSync(work, { recursive: true });
