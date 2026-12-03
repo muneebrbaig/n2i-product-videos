@@ -121,9 +121,16 @@ test("recording refuses a folder that already holds a take", () => {
   assert.throws(() => checkOutDir("/raw", () => true, () => ["02-today.webm"]), /not empty; record into a new folder/);
 });
 
-test("sheet times: middle of each shot and of the end card; middle of each cue", () => {
-  const timeline = { shots: [{ start: 0, end: 4 }, { start: 4, end: 9 }], endCard: { contentAt: 9.5 }, duration: 14 };
-  assert.deepEqual(shotTimes(timeline), [2, 6.5, 11.75]);
+test("sheet times: 40% into each segment, middle of the end card; middle of each cue", () => {
+  const timeline = {
+    shots: [
+      { start: 0, end: 4, segments: [] }, // a still
+      { start: 4, end: 9, segments: [{ length: 5 }] },
+      { start: 9, end: 15, segments: [{ length: 2 }, { length: 4 }] }, // two joined sources: a frame from each
+    ],
+    endCard: { contentAt: 15.5 }, duration: 20,
+  };
+  assert.deepEqual(shotTimes(timeline), [1.6, 6, 9.8, 12.6, 17.75]);
   assert.deepEqual(cueTimes([{ startMs: 1000, endMs: 4000 }, { startMs: 49100, endMs: 53400 }]), [2.5, 51.25]);
   assert.deepEqual([1, 4, 5, 9].map(sheetColumns), [1, 4, 3, 5]);
 });

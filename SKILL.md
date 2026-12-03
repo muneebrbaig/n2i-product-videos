@@ -115,7 +115,7 @@ node <SKILL_DIR>/scripts/build.mjs <plan.json> --quality draft
 
 The build stops on a timing problem (a voice line running into the next, a gap between shots) and names the shot. Fix the plan, not the generated HTML.
 
-Review `<work>/sheet-<aspect>.jpg` for every aspect: captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
+Review `<work>/sheet-<aspect>.jpg` for every aspect (one frame per segment of each shot, about 40% of the way in, then the end card): captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
 
 ## Step 7: Report
 

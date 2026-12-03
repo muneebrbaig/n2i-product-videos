@@ -126,7 +126,7 @@ function renderStage(plan, timeline, hf, aspects, quality, html) {
     if (size.w !== want.w || size.h !== want.h) throw new Error(`${video}: ${size.w}x${size.h}, expected ${want.w}x${want.h}`);
     const cover = freeName(join(plan.paths.out, `${stem}-cover.jpg`));
     run("ffmpeg", coverArgs(video, plan.cover.at, cover));
-    // Review copy, not a deliverable: one frame from the middle of each shot and the end card.
+    // Review copy, not a deliverable: one frame per segment of each shot, and the end card.
     const sheet = contactSheet(video, shotTimes(timeline), join(plan.paths.work, `sheet-${aspect}.jpg`));
     log(`sheet ${aspect}: ${sheet}`);
     outputs.push(video, cover);

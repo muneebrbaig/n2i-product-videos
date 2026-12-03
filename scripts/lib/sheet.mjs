@@ -6,10 +6,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "./media.mjs";
 
-// The middle of each shot and of the end card, for a rendered video.
+// Where in a segment its frame is taken. A shot's middle misses a tap early in a source that starts
+// before its cue (a negative offset), and every segment but one of a joined shot.
+export const SEGMENT_AT = 0.4;
+
+// One frame per segment of each shot (a still or one-source shot is one segment), SEGMENT_AT of the
+// way in, and the middle of the end card, for a rendered video.
 export function shotTimes(timeline) {
   const r = (n) => Math.round(n * 100) / 100;
-  return [...timeline.shots.map((s) => r((s.start + s.end) / 2)), r((timeline.endCard.contentAt + timeline.duration) / 2)];
+  const times = timeline.shots.flatMap((s) => {
+    const lengths = s.segments?.length ? s.segments.map((g) => g.length) : [s.end - s.start];
+    let at = s.start;
+    return lengths.map((len) => {
+      const t = r(at + len * SEGMENT_AT);
+      at += len;
+      return t;
+    });
+  });
+  return [...times, r((timeline.endCard.contentAt + timeline.duration) / 2)];
 }
 
 // The middle of each cue, for a raw recording: the frame the editor would cut on.
