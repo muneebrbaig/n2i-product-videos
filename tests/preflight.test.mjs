@@ -137,6 +137,14 @@ test("contact sheet tiles one frame per time", { skip: !hasFfmpeg() }, () => {
   assert.deepEqual(probeSize(sheet), { w: 3 * 100 + 4 * 6, h: 76 + 2 * 6 });
 });
 
+test("contact sheet fails on a time past the end instead of dropping the frame", { skip: !hasFfmpeg() }, () => {
+  const dir = tempDir();
+  const video = join(dir, "v.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=2", "-pix_fmt", "yuv420p", video]);
+  assert.throws(() => contactSheet(video, [0.5, 5], join(dir, "s.jpg"), { width: 100 }), /no frame at 5 s .* past the end/);
+  assert.equal(existsSync(join(dir, "s.jpg")), false);
+});
+
 function hasFfmpeg() {
   try {
     execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });

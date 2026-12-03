@@ -5,7 +5,7 @@
 // The product keeps what depends on the app: logins, fixtures, how the page is recorded (Playwright
 // recordVideo or a screencast) and which TTS engine speaks. The helper only needs a Page.
 //
-// Cue contract: after recording, call writeCues(video, finishCues(page, trimMs)). It writes
+// Cue contract: after recording, call writeCues(video, await finishCues(page, trimMs)). It writes
 // <video>.cues.json: [{ id, text, startMs, endMs }], when each caption was on screen, in ms from the
 // start of the saved video. The editor cuts shots at cues instead of guessing times.
 //
@@ -157,12 +157,18 @@ export function firstCaptionAt(page: Page): number | undefined {
   return sessions.get(page)?.firstCaptionMs;
 }
 
-// Ends the cue still on screen and returns a copy of every cue, shifted for a video whose first
-// `trimMs` were cut. Call it before the recording context closes.
-export function finishCues(page: Page, trimMs = 0): CaptionCue[] {
+// Playwright's webm recorder loses the last 2-3 s of a recording when its context closes, so a cue
+// that ends the script would fall past the end of the saved video. finishCues holds this long after
+// the last caption so every cue stays inside the video.
+export const TAIL_HOLD_MS = 3000;
+
+// Ends the cue still on screen, holds `tailMs` so the recorder keeps the last cue, and returns a copy
+// of every cue, shifted for a video whose first `trimMs` were cut. Call it before the recording context closes.
+export async function finishCues(page: Page, trimMs = 0, { tailMs = TAIL_HOLD_MS }: { tailMs?: number } = {}): Promise<CaptionCue[]> {
   const session = sessions.get(page);
   if (!session) return [];
   closeCue(session);
+  await page.waitForTimeout(tailMs);
   const shift = (ms: number) => Math.max(0, ms - trimMs);
   return session.cues.map(c => ({ ...c, startMs: shift(c.startMs), endMs: shift(c.endMs) }));
 }

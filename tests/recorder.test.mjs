@@ -5,7 +5,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import {
-  caption, clickOn, cuesPath, dragOnto, endNarration, finishCues, firstCaptionAt, installOverlay, moveTo, slugify,
+  TAIL_HOLD_MS, caption, clickOn, cuesPath, dragOnto, endNarration, finishCues, firstCaptionAt, installOverlay, moveTo, slugify,
   typeInto, voiceClips, writeCues,
 } from "../recorder/narrate.ts";
 import { tempDir } from "./helpers.mjs";
@@ -67,7 +67,7 @@ test("caption shows the text, holds, and records a cue until the next caption", 
   assert.deepEqual(page.calls.filter((c) => c[0] === "evaluate").map((c) => c[1]), [
     ["Open the reader", true], ["Open the reader", true], ["Here is the chapter summary", true], ["", false], ["Done", true],
   ]);
-  assert.deepEqual(finishCues(page), [
+  assert.deepEqual(await finishCues(page), [
     { id: "open-the-reader", text: "Open the reader", startMs: 500, endMs: 1500 },
     { id: "open-the-reader-2", text: "Open the reader", startMs: 1500, endMs: 2300 },
     { id: "chapter-2-summary", text: "Here is the chapter summary", startMs: 2300, endMs: 3500 },
@@ -82,7 +82,7 @@ test("VIDEOS_CLEAN=1 hides the bar but keeps timing and cues", async () => {
   await caption(page, "Open the page", 900);
   assert.deepEqual(page.calls.at(-2), ["evaluate", ["Open the page", false]]);
   assert.deepEqual(page.calls.at(-1), ["wait", 900]);
-  assert.equal(finishCues(page)[0].endMs, 900);
+  assert.equal((await finishCues(page))[0].endMs, 900);
 });
 
 test("a cue id can be used once per recording", async () => {
@@ -97,7 +97,7 @@ test("a caption with no letters or digits still gets an id", async () => {
   await installOverlay(page);
   await caption(page, "🎉", 10);
   await caption(page, "🎉", 10);
-  assert.deepEqual(finishCues(page).map((c) => c.id), ["cue", "cue-2"]);
+  assert.deepEqual((await finishCues(page)).map((c) => c.id), ["cue", "cue-2"]);
 });
 
 test("voice: the line is spoken at the caption and the hold stretches to fit it", async () => {
@@ -135,19 +135,31 @@ test("trimmed recordings: cues shift to the new start and clamp at zero", async 
   await caption(page, "First", 1000);
   await caption(page, "Second", 1000);
   assert.equal(firstCaptionAt(page), 4000);
-  assert.deepEqual(finishCues(page, 4000).map((c) => [c.startMs, c.endMs]), [[0, 1000], [1000, 2000]]);
-  assert.deepEqual(finishCues(page, 4500).map((c) => [c.startMs, c.endMs]), [[0, 500], [500, 1500]]);
+  assert.deepEqual((await finishCues(page, 4000)).map((c) => [c.startMs, c.endMs]), [[0, 1000], [1000, 2000]]);
+  assert.deepEqual((await finishCues(page, 4500)).map((c) => [c.startMs, c.endMs]), [[0, 500], [500, 1500]]);
 });
 
 test("finishCues does not change the stored cues, and endNarration forgets the page", async () => {
   const page = fakePage();
   await installOverlay(page);
   await caption(page, "A", 100);
-  finishCues(page).forEach((c) => (c.startMs = 99));
-  assert.equal(finishCues(page)[0].startMs, 0);
+  (await finishCues(page)).forEach((c) => (c.startMs = 99));
+  assert.equal((await finishCues(page))[0].startMs, 0);
   endNarration(page);
-  assert.deepEqual(finishCues(page), []);
+  assert.deepEqual(await finishCues(page), []);
   assert.deepEqual(voiceClips(page), []);
+});
+
+test("finishCues closes the last cue, then holds about 3 s so the recorder keeps it", async () => {
+  const page = fakePage();
+  await installOverlay(page);
+  await caption(page, "Last", 1000);
+  const cues = await finishCues(page);
+  assert.equal(TAIL_HOLD_MS, 3000);
+  assert.deepEqual(page.calls.at(-1), ["wait", 3000]);
+  assert.deepEqual(cues.map((c) => [c.startMs, c.endMs]), [[0, 1000]], "the hold is not part of the last cue");
+  await finishCues(page, 0, { tailMs: 500 });
+  assert.deepEqual(page.calls.at(-1), ["wait", 500]);
 });
 
 test("caption on a page without the overlay still holds", async () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cuesPath, parseCues, readCues, resolveCues } from "../scripts/lib/cues.mjs";
+import { cueWarnings, cuesInRecording, cuesPath, parseCues, readCues, resolveCues } from "../scripts/lib/cues.mjs";
 import { parsePlan } from "../scripts/lib/plan.mjs";
 import { FIXTURE, rawPlan, tempDir, writeJson } from "./helpers.mjs";
 
@@ -53,4 +53,20 @@ test("default loader reads <recordings>/<name>.cues.json", () => {
   const { plan } = parsePlan(rawPlan({ paths: { recordings: "." }, shots: [{ caption: "a", source: { recording: "03", cue: "open", offset: -0.25 } }] }), join(dir, "plan.json"));
   resolveCues(plan);
   assert.equal(plan.shots[0].source.segments[0].from, 0.75);
+});
+
+test("cues past the end of a recording are flagged: middle past the end, or only the end", () => {
+  const cues = [
+    { id: "inside", startMs: 1000, endMs: 4000 },
+    { id: "end-cut", startMs: 30000, endMs: 36000 },
+    { id: "lost", startMs: 34000, endMs: 38000 },
+  ];
+  // A 35 s take: Playwright dropped the last seconds after the final caption.
+  assert.deepEqual(cueWarnings(cues, 35), [
+    "cue end-cut: ends at 36.0 s, past the end of the recording (35.0 s)",
+    "cue lost: its middle (36.0 s) is past the end of the recording (35.0 s), so the sheet has no frame for it",
+  ]);
+  assert.deepEqual(cuesInRecording(cues, 35).map((c) => c.id), ["inside", "end-cut"]);
+  assert.deepEqual(cueWarnings(cues, 40), []);
+  assert.equal(cuesInRecording(cues, 40).length, 3);
 });

@@ -1,7 +1,7 @@
 // Contact sheets: one image with a frame per moment, for a person or a stronger model to check by eye
 // (is the target screen on show at each cue, is any shot blank, does the layout hold).
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "./media.mjs";
@@ -23,7 +23,10 @@ export function contactSheet(video, times, out, { width = 270, columns = sheetCo
   const dir = mkdtempSync(join(tmpdir(), "n2i-sheet-"));
   try {
     times.forEach((t, i) => {
-      run("ffmpeg", ["-v", "error", "-y", "-ss", String(t), "-i", video, "-frames:v", "1", "-vf", `scale=${width}:-2`, join(dir, `f${String(i).padStart(3, "0")}.png`)]);
+      const frame = join(dir, `f${String(i).padStart(3, "0")}.png`);
+      run("ffmpeg", ["-v", "error", "-y", "-ss", String(t), "-i", video, "-frames:v", "1", "-vf", `scale=${width}:-2`, frame]);
+      // ffmpeg writes nothing, and reports no error, for a time past the end; a sheet one frame short misleads.
+      if (!existsSync(frame)) throw new Error(`no frame at ${t} s in ${video}; is it past the end?`);
     });
     const rows = Math.ceil(times.length / columns);
     run("ffmpeg", ["-v", "error", "-y", "-framerate", "1", "-i", join(dir, "f%03d.png"), "-vf", `tile=${columns}x${rows}:padding=6:margin=6:color=white`, "-frames:v", "1", "-q:v", "3", out]);

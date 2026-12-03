@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { parseCues } from "./lib/cues.mjs";
+import { cueWarnings, cuesInRecording, parseCues } from "./lib/cues.mjs";
 import { credentialEnv } from "./lib/creds.mjs";
 import { probeDuration } from "./lib/media.mjs";
 import { voiceFor, DEFAULT_VOICES } from "./lib/plan.mjs";
@@ -81,12 +81,15 @@ function main(argv) {
   for (const name of videos) {
     const video = join(out, name);
     const cueFile = video.replace(/\.[^.]+$/, ".cues.json");
-    const line = [`${name}: ${probeDuration(video).toFixed(1)} s`];
+    const length = probeDuration(video);
+    const line = [`${name}: ${length.toFixed(1)} s`];
     if (existsSync(cueFile)) {
       const cues = parseCues(JSON.parse(readFileSync(cueFile, "utf8")), cueFile);
-      const sheet = cues.length ? contactSheet(video, cueTimes(cues), video.replace(/\.[^.]+$/, ".cues.jpg")) : null;
-      line.push(`${cues.length} cues`, sheet ? `sheet ${sheet}` : "no sheet");
+      const shown = cuesInRecording(cues, length);
+      const sheet = shown.length ? contactSheet(video, cueTimes(shown), video.replace(/\.[^.]+$/, ".cues.jpg")) : null;
+      line.push(`${cues.length} cues`, sheet ? `sheet ${sheet} (${shown.length} frames)` : "no sheet");
       for (const c of cues) line.push(`\n    ${c.id} ${(c.startMs / 1000).toFixed(1)}-${(c.endMs / 1000).toFixed(1)} s: ${c.text}`);
+      for (const w of cueWarnings(cues, length)) line.push(`\n    WARN ${w}`);
     } else line.push("WARN no cue file; is the recorder writing cues?");
     console.log(line.join(", ").replace(/, \n/g, "\n"));
   }

@@ -23,6 +23,24 @@ export function parseCues(raw, file) {
   return raw;
 }
 
+// Problems with cues that fall past the end of a recording of `lengthS` seconds. Playwright's webm
+// recorder loses the last 2-3 s, so the recorder can log a cue the saved video no longer holds.
+// A cue whose middle is past the end has no frame on the cue sheet; one whose end is past it cannot
+// fill a shot that runs to its end.
+export function cueWarnings(cues, lengthS) {
+  const s = (ms) => (ms / 1000).toFixed(1);
+  const lengthMs = lengthS * 1000;
+  return cues.flatMap((c) => {
+    const mid = (c.startMs + c.endMs) / 2;
+    if (mid >= lengthMs) return [`cue ${c.id}: its middle (${s(mid)} s) is past the end of the recording (${lengthS.toFixed(1)} s), so the sheet has no frame for it`];
+    if (c.endMs > lengthMs) return [`cue ${c.id}: ends at ${s(c.endMs)} s, past the end of the recording (${lengthS.toFixed(1)} s)`];
+    return [];
+  });
+}
+
+// The cues whose middle is inside a recording of `lengthS` seconds: the ones a cue sheet can show.
+export const cuesInRecording = (cues, lengthS) => cues.filter((c) => (c.startMs + c.endMs) / 2 < lengthS * 1000);
+
 export function readCues(file) {
   if (!existsSync(file)) throw new Error(`no cue file ${file}; re-record with a recorder that writes cues, or use "from"`);
   return parseCues(JSON.parse(readFileSync(file, "utf8")), file);
