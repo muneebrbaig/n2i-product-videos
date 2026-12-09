@@ -40,7 +40,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { ASPECTS } from "../../templates/launch.mjs";
-import { loadProfile } from "./profile.mjs";
+import { loadProfile, localAgyReview } from "./profile.mjs";
 import { textFor } from "./text.mjs";
 
 export const TEMPLATES = ["launch"];
@@ -198,6 +198,7 @@ export function parsePlan(raw, planFile, { lang: langOverride } = {}) {
       duration: raw.duration,
       cover: { at: raw.cover?.at ?? 2 },
       publish: raw.publish,
+      review: { agy: raw.profile ? localAgyReview(rel(raw.profile), raw.product) : false },
       paths: {
         recordings: rel(paths.recordings ?? "raw"),
         work: rel(paths.work ?? "build"),

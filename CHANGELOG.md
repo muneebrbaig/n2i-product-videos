@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-09)
+
+### Review
+- Added `scripts/sheet-review.mjs`, an optional second look at each draft contact sheet by the Antigravity CLI (`agy`, Gemini). It runs only when `profile.local.json` sets `"review": { "agy": true }` (the committed profile can't, so each person opts in) and `agy` is installed. It writes `<work>/agy-review-<aspect>.md` (`-v2` on a repeat) and never fails the build: a missing `agy`, a failed run, a used-up quota or its 9-minute budget prints a `skipped` line. The renderer runs it after each full draft, for the same aspects.
+
 ## 0.3.0 (2026-12-09)
 
 ### Publish

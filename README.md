@@ -136,6 +136,7 @@ node scripts/record.mjs <repo>/.claude/n2i-product-videos/profile.json [--produc
 node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quality draft|looks|standard|delivery] \
   [--until check|vo|html|clips] [--vo-dir DIR]
 node scripts/publish.mjs <plan.json> [--lang en]
+node scripts/sheet-review.mjs <plan.json> [--aspect 9x16,1x1,16x9] [--model gemini-4-hydrogen-medium]
 ```
 
 - **`preflight`** starts nothing. When the app is down it prints the profile's start command.
@@ -152,6 +153,8 @@ node scripts/publish.mjs <plan.json> [--lang en]
   5. **render:** renders each aspect with telemetry off, normalizes loudness to about -16 LUFS, checks length and size, and grabs a cover. A contact sheet per aspect goes to the work folder.
 
 - **`publish`** checks the plan's `publish` copy and writes `<out>/<id>[-<lang>]-publish.txt`. It stops on limits YouTube enforces: a title over 100 characters, a description over 5000, tags over 500 in all, `<` or `>` in the title or description. It warns about a title past about 60 characters (search on desktop cuts it there), a link missing from the description's first two lines or the Facebook caption, and thumbnail text of more than 3 words, more than 2 all-caps words, or the title's own words. It posts nothing.
+
+- **`sheet-review`** (optional) asks the [Antigravity CLI](https://antigravity.google) (`agy`, Gemini) for a second look at each draft contact sheet and writes its notes to `<work>/agy-review-<aspect>.md`. It runs only when `profile.local.json` sets `"review": { "agy": true }` and `agy` is installed: the committed profile can't turn it on, so each person opts in. Without `agy`, or when a run fails, the free quota is used up or its 9-minute budget runs out, it prints a `skipped` line and exits 0, so the build never depends on it. A repeat draft writes `-v2` notes; the printed path is the current one. The sheets go to Google; turn it on only where the product's owner approved that.
 
 Finished files never replace an existing file: a repeat render gets `-v2`, `-v3` and so on. `--vo-dir` reuses approved voice clips instead of generating them.
 
@@ -185,7 +188,7 @@ If an agent is missing, the skill does its work inline.
 
 ## Status
 
-Version 0.3.0. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
+Version 0.4.0. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
 - The `how-to` and `feature-short` templates.
 - Desktop-viewport recordings. Phone recordings work today.
 - A first live run of `record.mjs` with cue files.

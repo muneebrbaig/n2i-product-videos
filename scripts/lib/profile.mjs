@@ -80,6 +80,17 @@ export function loadProfile(file, product) {
   return selectProduct(raw, file, product);
 }
 
+// Whether this machine's profile.local.json turns on the agy contact sheet review for the product.
+// Only the local file counts: a flag in the committed profile would opt in everyone who has agy.
+export function localAgyReview(file, product) {
+  const local = localProfilePath(file);
+  if (!existsSync(local)) return false;
+  const raw = readProfileJson(local, "local profile");
+  // Mirror the profile's shape: a several-product profile reads only the product's own entry.
+  const entry = readProfileJson(file, "profile").products ? raw.products?.[product] : raw;
+  return entry?.review?.agy === true;
+}
+
 // Expands "~/" and "$NAME" / "${NAME}" in profile env values against `base` (default: this process).
 // Lets a profile say PATH = "~/.dotnet:$PATH" without hardcoding a home folder.
 export function expandEnv(env = {}, base = process.env, home = process.env.HOME) {

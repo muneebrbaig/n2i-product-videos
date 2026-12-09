@@ -123,7 +123,9 @@ node <SKILL_DIR>/scripts/build.mjs <plan.json> --quality draft
 
 The build stops on a timing problem (a voice line running into the next, a gap between shots) and names the shot. Fix the plan, not the generated HTML.
 
-Review `<work>/sheet-<aspect>.jpg` for every aspect (one frame per segment of each shot, about 40% of the way in, then the end card): captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
+Review `<work>/sheet-<aspect>.jpg` for every aspect (one frame per segment of each shot, about 40% of the way in, then the end card): captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible.
+
+After a draft the renderer also runs `<SKILL_DIR>/scripts/sheet-review.mjs <plan.json>`. It does nothing unless this machine's `profile.local.json` sets `"review": { "agy": true }` (the committed profile can't turn it on) and the Antigravity CLI (`agy`) is installed. When it runs, it prints `agy <aspect>: <notes file>` for each aspect; read the file on that line, since a repeat draft writes `-v2`. Read the notes after your own review, as a second opinion: check each note against the sheet before acting on it. A `skipped` line (no `agy`, no quota, a failed run) changes nothing. The sheets go to Google, so turn it on only for products whose owner approved that. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
 
 ## Step 7: Publish pack
 

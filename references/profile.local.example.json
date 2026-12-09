@@ -1,7 +1,8 @@
 {
   "//": [
     "Save as .claude/n2i-product-videos/profile.local.json, beside profile.json. Gitignored: never commit it.",
-    "Only the keys that differ on this machine. Objects merge key by key; strings and lists replace the profile's value."
+    "Only the keys that differ on this machine. Objects merge key by key; strings and lists replace the profile's value.",
+    "\"review\": { \"agy\": true } turns on a second look by the Antigravity CLI (agy) at each draft contact sheet (scripts/sheet-review.mjs). Only this local file can turn it on, never profile.json. Off when left out, and skipped when agy is not installed. The sheets go to Google."
   ],
   "products": {
     "reader": {
@@ -13,7 +14,10 @@
         }
       },
       "videos": "~/Movies/product-videos/reader",
-      "output": "~/Movies/product-videos/reader/marketing"
+      "output": "~/Movies/product-videos/reader/marketing",
+      "review": {
+        "agy": false
+      }
     }
   }
 }
