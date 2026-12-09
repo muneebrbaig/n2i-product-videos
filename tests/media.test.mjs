@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { outputStem, relink } from "../scripts/build.mjs";
 import { tempDir } from "./helpers.mjs";
-import { concatArgs, coverArgs, cutArgs, freeName, loudnessArgs, pushInArgs, run, writeNewVersion } from "../scripts/lib/media.mjs";
+import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, pushInArgs, run, writeNewVersion } from "../scripts/lib/media.mjs";
 
 test("freeName never returns an existing file", () => {
   const taken = new Set(["/o/a.mp4", "/o/a-v2.mp4"]);
@@ -96,4 +96,15 @@ test("relink refuses to replace a real folder", () => {
 test("run returns output, or an empty string when output goes to the terminal", () => {
   assert.equal(run("echo", ["hi"]), "hi\n");
   assert.equal(run("true", [], { stdio: ["ignore", "inherit", "inherit"] }), "");
+});
+
+test("a still the shape of the phone screen fills it, as before", () => {
+  const args = frameArgs("rec.webm", 2, "s.png", { w: 390, h: 844 });
+  assert.equal(args[args.indexOf("-vf") + 1], "scale=1772:3840:flags=lanczos");
+});
+
+test("a still of another shape keeps its shape, centred on the screen color", () => {
+  const args = frameArgs("sheet.jpg", 0, "s.png", { w: 1386, h: 978 });
+  assert.equal(args[args.indexOf("-vf") + 1],
+    "scale=1772:3840:flags=lanczos:force_original_aspect_ratio=decrease,pad=1772:3840:(ow-iw)/2:(oh-ih)/2:color=0x0c1312");
 });

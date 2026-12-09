@@ -48,6 +48,8 @@ export const TEMPLATES = ["launch"];
 export const DEFAULT_VOICES = { en: "en-US-AvaMultilingualNeural", ur: "ur-PK-UzmaNeural" };
 const COLOR_KEYS = ["brand", "deep", "dark", "accent", "light", "panel"];
 const CAPTION_MAX = 90;
+const URL_MAX = 24; // end card URL characters that fit inside the narrowest card (1:1) at its font size
+const IMAGE = /\.(png|jpe?g|webp)$/i;
 export const BEATS = ["hook", "problem", "cost", "tried", "reveal", "proof", "next"];
 
 function readJson(file, what) {
@@ -102,7 +104,8 @@ function normalizeSource(src, where, errors) {
     return { kind: "clip", segments: [] };
   }
   if (!Array.isArray(src) && src.still) {
-    const st = src.still;
+    const st = { ...src.still };
+    if (st.file && IMAGE.test(st.file) && st.at == null && st.cue == null) st.at = 0;
     if (!st.recording && !st.file) errors.push(`${where}: still needs "recording" or "file"`);
     if (st.cue == null && !isNum(st.at)) errors.push(`${where}: still needs "at" (seconds) or "cue"`);
     if (st.cue != null && !st.recording) errors.push(`${where}: "cue" works only with "recording"`);
@@ -148,6 +151,10 @@ export function parsePlan(raw, planFile, { lang: langOverride } = {}) {
   const ec = raw.endCard ?? {};
   for (const k of ["start", "contentAt", "duration"]) {
     if (ec[k] != null && !isNum(ec[k])) errors.push(`endCard.${k} must be a number`);
+  }
+  const endUrl = ec.url ?? brand.url;
+  if (typeof endUrl === "string" && endUrl.length > URL_MAX) {
+    warnings.push(`endCard.url is ${endUrl.length} characters; the end card fits about ${URL_MAX}, so it runs off the edges`);
   }
   if (raw.duration != null && !isNum(raw.duration)) errors.push(`"duration" must be a number`);
 

@@ -80,7 +80,9 @@ Create a new folder `<output>/<NN>-<slug>/` and write `plan.json` there (format 
 - Mark the one or two words that carry each caption or callout line with `*word*`; they show in the accent color. Not more than two per line. The marks are never spoken and never reach the subtitles.
 - Captions under 90 characters. `say` is the spoken line when it should differ from the caption (spell out URLs: "example dot com").
 - Prefer `cue` sources over `from` times. A cue names the moment the product is on screen; a guessed time drifts when the recording changes.
-- Leave out `start`/`end` unless the timing must match an earlier cut: the build lays shots out from the measured voice.
+- Leave out `start`/`end` unless the timing must match an earlier cut: the build lays shots out from the measured voice. Each shot lasts its voice line plus about 1 s (0.4 s before, 0.6 s after); `minLength` can make a shot longer, never shorter. The end card adds `endCard.duration` (default 5 s). To hit a target length, shorten the `say` lines: total ≈ voice + 1 s per shot + end card.
+- A `still` can be an image file (`png`, `jpg`, `webp`); it starts at 0 without an `at`. An image that is not the phone screen's shape is fitted inside it, not stretched.
+- Keep the end card URL under about 24 characters (the build warns past that): a long one runs off the card. Put a long link in the publish pack instead.
 - Shots that need footage nobody has recorded go into a "to record" list with the script and the cue each needs.
 
 Show the user the shot list as a table (shot, beat, screen, caption, callout, source) and the "to record" list. **Wait for approval before step 4.**
@@ -94,6 +96,8 @@ Hand to `n2i-video-recorder` (or run inline):
 ```bash
 node <SKILL_DIR>/scripts/preflight.mjs <PROFILE> --product <name> --lang en[,ur]
 ```
+
+For a product with no profile (no repo, no app to record), pass the `plan.json` in place of `<PROFILE>`: preflight then checks the tools and the voice only.
 
 Every `FAIL` blocks recording. Tell the user what failed and the fix; for a down app give the start command it prints, and start it only if they ask. Voice failures block the build too.
 

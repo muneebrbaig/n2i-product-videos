@@ -154,3 +154,12 @@ test("non-English packs carry the language in the file name", (t) => {
   const plan = writeJson(dir, "plan.json", rawPlan({ brand: { ...rawPlan().brand, url: "acme.test" }, publish: copy }));
   assert.equal(main([plan, "--lang", "ur"]).file, join(dir, "out", "demo-ur-publish.txt"));
 });
+
+test("the pack names only the aspects the plan builds", () => {
+  const text = packText(publishCopy(COPY, "en"), { id: "demo", lang: "en", aspects: ["9x16", "16x9"] });
+  assert.match(text, /\nUpload: the 16x9 video; the 9x16 video as a Short\n/);
+  assert.match(text, /\nUpload: the 9x16 video as a Reel\n/);
+  const wide = packText(publishCopy(COPY, "en"), { id: "demo", lang: "en", aspects: ["16x9"] });
+  assert.match(wide, /\nUpload: the 16x9 video\n/);
+  assert.match(wide, /\nUpload: none of this build's aspects \(16x9\) fits; build 1x1 or 9x16\n/);
+});

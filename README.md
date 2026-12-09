@@ -188,7 +188,7 @@ If an agent is missing, the skill does its work inline.
 
 ## Status
 
-Version 0.5.0. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
+Version 0.5.1. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
 - The `how-to` and `feature-short` templates.
 - Desktop-viewport recordings. Phone recordings work today.
 - A first live run of `record.mjs` with cue files.

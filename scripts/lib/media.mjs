@@ -24,9 +24,14 @@ export function concatArgs(inputs, out) {
   return ["-v", "error", "-y", ...ins, "-filter_complex", `${labels}concat=n=${inputs.length}:v=1[v]`, "-map", "[v]", ...ENC, out];
 }
 
-// A still frame grabbed at twice the size, so the push-in stays sharp.
-export function frameArgs(input, at, out) {
-  return ["-v", "error", "-y", "-ss", String(at), "-i", input, "-frames:v", "1", "-vf", `scale=${PHONE.w * 2}:${PHONE.h * 2}:flags=lanczos`, out];
+// A still frame grabbed at twice the size, so the push-in stays sharp. A source the shape of the phone
+// screen fills it; any other shape (a logo, a contact sheet) is fitted inside on the template's screen color.
+export function frameArgs(input, at, out, size) {
+  const w = PHONE.w * 2, h = PHONE.h * 2;
+  const fits = Math.abs(size.w / size.h - PHONE.w / PHONE.h) < 0.02;
+  const vf = fits ? `scale=${w}:${h}:flags=lanczos`
+    : `scale=${w}:${h}:flags=lanczos:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x0c1312`;
+  return ["-v", "error", "-y", "-ss", String(at), "-i", input, "-frames:v", "1", "-vf", vf, out];
 }
 
 // Slow zoom on the still: `rate` zoom per second, centred horizontally, anchored at focusY of the height.

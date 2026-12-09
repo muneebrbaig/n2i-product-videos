@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.1 (2026-12-09)
+
+Fixes from making a 28 s intro video of the skill itself with 0.5.0, from image stills and existing clips only.
+
+### Build
+- An image `still` that is not the phone screen's shape is fitted inside it on the screen color, instead of stretched. Stills the phone's shape render as before.
+- An image `still` (`png`, `jpg`, `webp`) starts at 0 when it has no `at`.
+- Every clip source is checked for length before the first clip is cut, and all short ones are listed at once. Before, a short source failed only when its own clip was cut, after the voice and earlier clips were built.
+- An end card URL over about 24 characters is a warning: it runs off the card.
+
+### Publish
+- The pack's upload lines name only the aspects the plan builds, and say which aspect to build when none fits a platform.
+
+### Skill
+- Step 3 explains how shot and video length follow from the voice, `minLength` and `endCard.duration`, and how image stills and end card URLs behave. Step 4 says to pass the `plan.json` to preflight when a product has no profile.
+
 ## 0.5.0 (2026-12-09)
 
 Lessons from two reference reels on short-video storytelling: lead with the problem, not the product, and let one word per line carry the line.

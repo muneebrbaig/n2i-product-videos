@@ -68,14 +68,30 @@ function voiceStage(plan, work, voDirArg) {
   return { dir, files: voiceLines(plan.shots.map((s) => s.say), plan.voice, dir, { log }) };
 }
 
+// Checks every clip source is long enough before any clip is cut, so a short one fails fast.
+export function checkSourceLengths(plan, timeline, probe = probeDuration) {
+  const errors = [];
+  for (const s of timeline.shots) {
+    if (s.source.kind !== "clip") continue;
+    s.segments.forEach((g, k) => {
+      const file = sourcePath(plan, g), have = probe(file), end = g.from + g.length;
+      const where = s.segments.length > 1 ? `${s.where} segment ${k + 1}` : s.where;
+      if (end > have + 0.05) errors.push(`${where}: needs ${g.from}-${Math.round(end * 100) / 100} s of ${file}, which is ${have} s long`);
+    });
+  }
+  if (errors.length) throw new Error(`${errors.length} clip source(s) too short:\n- ${errors.join("\n- ")}`);
+}
+
 function clipStage(plan, timeline, clipsDir) {
+  checkSourceLengths(plan, timeline);
   mkdirSync(clipsDir, { recursive: true });
   for (const s of timeline.shots) {
     const out = join(clipsDir, `s${s.n}.mp4`);
     if (s.source.kind === "still") {
       const st = s.source.still;
       const png = join(clipsDir, `s${s.n}-still.png`);
-      run("ffmpeg", frameArgs(sourcePath(plan, st), st.at, png));
+      const src = sourcePath(plan, st);
+      run("ffmpeg", frameArgs(src, st.at, png, probeSize(src)));
       run("ffmpeg", pushInArgs(png, s.end - s.start, s.source.pushIn, out));
       rmSync(png, { force: true });
     } else if (s.segments.length === 1) {

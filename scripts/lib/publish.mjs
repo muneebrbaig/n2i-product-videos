@@ -82,18 +82,25 @@ export function checkPublish(copy, brand) {
   return { errors, warnings };
 }
 
-// The text file to paste from. `plan` gives the id and language.
-export function packText(copy, { id, lang }) {
+// "Upload: ..." for the aspects this build has; each entry is [aspect, how it is posted].
+function uploadLine(aspects, options) {
+  const have = options.filter(([a]) => aspects.includes(a)).map(([a, how]) => `the ${a} video${how}`);
+  if (have.length) return `Upload: ${have.join("; ")}`;
+  return `Upload: none of this build's aspects (${aspects.join(", ")}) fits; build ${options.map(([a]) => a).join(" or ")}`;
+}
+
+// The text file to paste from. `plan` gives the id, language and aspects.
+export function packText(copy, { id, lang, aspects = ["9x16", "1x1", "16x9"] }) {
   const lines = [`# ${id} (${lang})`, ""];
   const yt = copy.youtube;
   if (yt) {
-    lines.push("## YouTube", "Upload: the 16x9 video; the 9x16 video as a Short", "", "Title:", yt.title, "", "Description:", yt.description, "");
+    lines.push("## YouTube", uploadLine(aspects, [["16x9", ""], ["9x16", " as a Short"]]), "", "Title:", yt.title, "", "Description:", yt.description, "");
     if (yt.tags.length) lines.push("Tags:", yt.tags.join(", "), "");
     if (yt.thumbnail) lines.push("Thumbnail text:", yt.thumbnail, "");
   }
   const fb = copy.facebook;
   if (fb) {
-    lines.push("## Facebook", "Upload: the 1x1 video to the feed; the 9x16 video as a Reel", "", "Caption:", fb.caption, "");
+    lines.push("## Facebook", uploadLine(aspects, [["1x1", " to the feed"], ["9x16", " as a Reel"]]), "", "Caption:", fb.caption, "");
     if (fb.hashtags.length) lines.push(fb.hashtags.map((h) => `#${h.replace(/^#/, "")}`).join(" "), "");
   }
   return lines.join("\n");

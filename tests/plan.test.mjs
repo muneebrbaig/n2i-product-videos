@@ -157,3 +157,16 @@ test("beats warn once when the product comes before the problem", () => {
   assert.deepEqual(beats("reveal", "proof"), ["no problem shot; say what is broken before showing the product"]);
   assert.deepEqual(parse().warnings, []);
 });
+
+test("an image still starts at 0 without an \"at\"; a video still still needs one", () => {
+  const still = (file) => ({ shots: [{ caption: "a", source: { still: { file } } }] });
+  assert.equal(parse(still("logo.png")).plan.shots[0].source.still.at, 0);
+  assert.equal(parse(still("sheet.JPG")).plan.shots[0].source.still.at, 0);
+  assert.match(problems(still("help.mp4")), /still needs "at"/);
+});
+
+test("an end card URL too long for the card is a warning", () => {
+  assert.deepEqual(parse({ endCard: { url: "acme.test" } }).warnings, []);
+  const { warnings } = parse({ endCard: { url: "github.com/example/a-long-repository-name" } });
+  assert.deepEqual(warnings, ["endCard.url is 41 characters; the end card fits about 24, so it runs off the edges"]);
+});
