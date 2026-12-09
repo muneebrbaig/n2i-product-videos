@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-09)
+
+### Publish
+- Added a publish pack step (Step 7). The main session writes the upload copy into the plan's new `publish` section: YouTube title, description, tags and thumbnail text, and a Facebook caption with hashtags. Copy can differ per language, like captions.
+- Added `scripts/publish.mjs`. It stops on limits YouTube enforces (title 100 characters, description 5000, tags 500 in all, no `<` or `>`) and warns about a title past about 60 characters, a link missing from the description's first two lines or the caption, and thumbnail text that is long, shouted or repeats the title. It writes `<out>/<id>[-<lang>]-publish.txt` to paste from, never overwrites one, and posts nothing.
+- Profiles take an optional `publish.voice`: how the product talks in titles and captions.
+
 ## 0.2.1 (2026-12-03)
 
 ### Recording

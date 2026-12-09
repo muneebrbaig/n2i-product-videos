@@ -20,7 +20,8 @@ Short product videos from real app recordings. The thinking (angle, script, shot
 - Step 4: Preflight
 - Step 5: Record
 - Step 6: Build and review
-- Step 7: Report
+- Step 7: Publish pack
+- Step 8: Report
 - Formats
 - Voice rules
 
@@ -124,11 +125,28 @@ The build stops on a timing problem (a voice line running into the next, a gap b
 
 Review `<work>/sheet-<aspect>.jpg` for every aspect (one frame per segment of each shot, about 40% of the way in, then the end card): captions inside the safe area, no shot blank or cropped wrongly, callouts readable, end card legible. When the draft is right, render the final with `--quality standard` (or `delivery` for a master).
 
-## Step 7: Report
+## Step 7: Publish pack
+
+Once the final render is approved, write the upload copy into the plan's `publish` section (format at the top of `scripts/lib/publish.mjs`), in the product's voice: the profile's `publish.voice` if it has one, else the plan's captions.
+
+- **YouTube:** a title (about 60 characters, 100 at most), a description whose first two lines say what the video shows and carry the product URL, about 10–15 tags, and optional thumbnail text (3 words at most, not the title's words). Write three or more titles and keep the best.
+- **Facebook:** a caption with the URL, and a few hashtags.
+- Copy may differ per language, like captions: `{ "en": "...", "ur": "..." }`. Urdu copy needs the same fluent review as Urdu narration.
+- Never invent numbers, ratings or claims the product cannot back.
+
+Then check it and write the pack:
+
+```bash
+node <SKILL_DIR>/scripts/publish.mjs <plan.json> [--lang ur]
+```
+
+It stops on limits YouTube enforces (title, description and tag length, `<` or `>`), prints the rest as warnings, and writes `<out>/<id>[-<lang>]-publish.txt` to paste from. Show the user the copy. **Uploading is the user's job:** this skill never posts.
+
+## Step 8: Report
 
 Tell the user, in this order:
 
-- Files written (videos, covers, `.srt`), with paths.
+- Files written (videos, covers, `.srt`, the publish pack), with paths.
 - What was checked by frame (cue sheets, render sheets) and what was checked by code (durations, sizes, loudness, speech in every voice clip).
 - What still needs a human ear: voice delivery and pronunciation, and every Urdu line.
 - Warnings the build printed.

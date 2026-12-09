@@ -16,7 +16,8 @@ You describe the video once, in a `plan.json` the skill writes with you and you 
 | **4. Preflight** | `n2i-video-recorder` | `scripts/preflight.mjs` checks tools, the run environment, credential keys, the app and each voice. |
 | **5. Record** | `n2i-video-recorder` | `scripts/record.mjs` runs the product's recording scripts into a new folder and makes a frame sheet per recording. The main session checks every frame. |
 | **6. Build** | `n2i-video-renderer` | `scripts/build.mjs` renders a draft, then the final, with a contact sheet per aspect for review. |
-| **7. Report** | Main session | Files, what was checked by frame and by code, and what still needs a human ear. |
+| **7. Publish pack** | Main session | Writes the YouTube title, description, tags and thumbnail text and the Facebook caption into the plan. `scripts/publish.mjs` checks them against the platforms' limits and writes a text file to paste from. You upload. |
+| **8. Report** | Main session | Files, what was checked by frame and by code, and what still needs a human ear. |
 
 ## Requirements
 
@@ -134,6 +135,7 @@ node scripts/preflight.mjs <repo>/.claude/n2i-product-videos/profile.json [--pro
 node scripts/record.mjs <repo>/.claude/n2i-product-videos/profile.json [--product NAME] --out <new folder> --script <path> [--script <path> ...]
 node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quality draft|looks|standard|delivery] \
   [--until check|vo|html|clips] [--vo-dir DIR]
+node scripts/publish.mjs <plan.json> [--lang en]
 ```
 
 - **`preflight`** starts nothing. When the app is down it prints the profile's start command.
@@ -149,12 +151,15 @@ node scripts/build.mjs <plan.json> [--lang en] [--aspect 9x16,1x1,16x9] [--quali
   4. **clips:** cuts each shot from its recording (phone screens at 886x1920, 30 fps).
   5. **render:** renders each aspect with telemetry off, normalizes loudness to about -16 LUFS, checks length and size, and grabs a cover. A contact sheet per aspect goes to the work folder.
 
+- **`publish`** checks the plan's `publish` copy and writes `<out>/<id>[-<lang>]-publish.txt`. It stops on limits YouTube enforces: a title over 100 characters, a description over 5000, tags over 500 in all, `<` or `>` in the title or description. It warns about a title past about 60 characters (search on desktop cuts it there), a link missing from the description's first two lines or the Facebook caption, and thumbnail text of more than 3 words, more than 2 all-caps words, or the title's own words. It posts nothing.
+
 Finished files never replace an existing file: a repeat render gets `-v2`, `-v3` and so on. `--vo-dir` reuses approved voice clips instead of generating them.
 
 ## Formats
 
 - **`plan.json`:** one per video. Documented at the top of [scripts/lib/plan.mjs](scripts/lib/plan.mjs); [tests/fixtures/launch-01/plan.json](tests/fixtures/launch-01/plan.json) is a complete example.
-- **Profile:** [references/profile.example.json](references/profile.example.json), loaded by [scripts/lib/profile.mjs](scripts/lib/profile.mjs).
+- **Profile:** [references/profile.example.json](references/profile.example.json), loaded by [scripts/lib/profile.mjs](scripts/lib/profile.mjs). `publish.voice` describes how the product talks in titles and captions.
+- **Publish copy:** the plan's optional `publish` section, documented at the top of [scripts/lib/publish.mjs](scripts/lib/publish.mjs).
 - **Cues:** a recording `<name>.webm` ships `<name>.cues.json`, written by the recorder: `[{ "id", "text", "startMs", "endMs" }]`, when each caption was on screen. A shot can start at a cue instead of a guessed time, so it still lands on the right screen after the recording changes.
 
 ## Agents
@@ -180,7 +185,7 @@ If an agent is missing, the skill does its work inline.
 
 ## Status
 
-Version 0.1.0. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
+Version 0.3.0. The `launch` template is done and reproduces a hand-built launch video, tested frame by frame. Still to come:
 - The `how-to` and `feature-short` templates.
 - Desktop-viewport recordings. Phone recordings work today.
 - A first live run of `record.mjs` with cue files.
@@ -195,6 +200,7 @@ The tests cover:
 - plan and profile parsing, cue mapping and timing math
 - the template, byte for byte against the hand-built composition it was ported from
 - ffmpeg arguments and voice retries
+- the publish copy checks and pack
 - preflight, recording setup and the reference recorder helper (run in Node with a fake page)
 - the skill and agent definitions, the install script
 - a guard that keeps product names out of this repo
@@ -206,6 +212,7 @@ The tests cover:
 - [GSAP](https://gsap.com) animates the compositions.
 - [Playwright](https://playwright.dev) records the screens.
 - [FFmpeg](https://ffmpeg.org) does the cutting and checking.
+- The title and thumbnail rules in `publish` follow `title.py` in [youtube-agent-skill](https://github.com/Jakeschincariol/youtube-agent-skill) by Jake Schincariol (MIT).
 
 ## License
 

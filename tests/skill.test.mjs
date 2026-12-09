@@ -120,3 +120,11 @@ test("no product names in any file git would track", () => {
   const hits = files.flatMap((f) => read(f).split("\n").map((line, i) => [f, i + 1, line]).filter(([, , line]) => PRODUCT_NAMES.test(line)));
   assert.deepEqual(hits.map(([f, n]) => `${f}:${n}`), []);
 });
+
+test("Step 7 writes the publish pack and leaves uploading to the user", () => {
+  const skill = read("SKILL.md");
+  const step7 = skill.slice(skill.indexOf("## Step 7: Publish pack"), skill.indexOf("## Step 8: Report"));
+  assert.match(step7, /scripts\/publish\.mjs <plan\.json>/);
+  assert.match(step7, /publish\.voice/);
+  assert.match(step7, /this skill never posts/);
+});

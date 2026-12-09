@@ -14,6 +14,7 @@
 //   "duration": 42,                         // optional: default end card start + 5 s
 //   "endCard": { "start": 37, "contentAt": 37.5, "title": "...", "sub": "...", "url": "..." },
 //   "cover": { "at": 2 },
+//   "publish": { "youtube": { ... }, "facebook": { ... } },   // optional: upload copy, see scripts/lib/publish.mjs
 //   "shots": [
 //     {
 //       "id": "reader",                     // optional label for messages
@@ -196,6 +197,7 @@ export function parsePlan(raw, planFile, { lang: langOverride } = {}) {
       },
       duration: raw.duration,
       cover: { at: raw.cover?.at ?? 2 },
+      publish: raw.publish,
       paths: {
         recordings: rel(paths.recordings ?? "raw"),
         work: rel(paths.work ?? "build"),
