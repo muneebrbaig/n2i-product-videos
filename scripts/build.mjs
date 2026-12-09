@@ -20,7 +20,7 @@ import { resolveCues } from "./lib/cues.mjs";
 import { concatArgs, coverArgs, cutArgs, frameArgs, freeName, loudnessArgs, probeDuration, probeSize, pushInArgs, run, writeNewVersion } from "./lib/media.mjs";
 import { loadPlan } from "./lib/plan.mjs";
 import { contactSheet, shotTimes } from "./lib/sheet.mjs";
-import { toSrt } from "./lib/text.mjs";
+import { plainText, toSrt } from "./lib/text.mjs";
 import { buildTimeline } from "./lib/timing.mjs";
 import { measureSpeech, speechProblem, voFile, voiceLines } from "./lib/tts.mjs";
 
@@ -163,7 +163,7 @@ export function main(argv) {
   const timeline = buildTimeline(plan, vo.files.map(probeDuration));
   timeline.warnings.forEach((w) => log(`warning: ${w}`));
   if (timeline.errors.length) throw new Error(`timing has ${timeline.errors.length} problem(s):\n- ${timeline.errors.join("\n- ")}`);
-  for (const s of timeline.shots) log(`shot ${s.n} ${s.start}-${s.end} s, voice ${s.voAt} s + ${s.voLen.toFixed(2)} s: ${s.caption}`);
+  for (const s of timeline.shots) log(`shot ${s.n} ${s.start}-${s.end} s, voice ${s.voAt} s + ${s.voLen.toFixed(2)} s: ${plainText(s.caption)}`);
   log(`total ${timeline.duration} s, end card at ${timeline.endCard.start} s`);
   if (stop("vo")) return { plan, timeline };
 

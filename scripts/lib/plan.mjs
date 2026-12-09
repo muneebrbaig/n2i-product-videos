@@ -21,10 +21,11 @@
 //       "start": 4, "end": 9,               // optional: default follows the voice
 //       "voAt": 4.4, "capEnd": 9,           // optional
 //       "minLength": 3,                     // optional, for automatic timing
-//       "caption": "On-screen caption",     // string, or { "en": "...", "ur": "..." }
-//       "say": "Spoken line",               // optional: default is the caption
-//       "callout": ["Line one", "Line two"],// optional
-//       "title": true,                      // optional: first shot shown as a title card
+//       "caption": "On-screen caption",     // string, or { "en": "...", "ur": "..." }; *word* shows in the accent color
+//       "say": "Spoken line",               // optional: default is the caption without the * marks
+//       "callout": ["Line one", "Line two"],// optional; *word* works here too, within one line
+//       "title": true,                      // optional: shown as a title card; after the first shot it needs a callout
+//       "beat": "problem",                  // optional: hook, problem, cost, tried, reveal, proof or next
 //       "source": <source>
 //     }
 //   ]
@@ -41,12 +42,13 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { ASPECTS } from "../../templates/launch.mjs";
 import { loadProfile, localAgyReview } from "./profile.mjs";
-import { textFor } from "./text.mjs";
+import { emphasisProblem, plainText, textFor } from "./text.mjs";
 
 export const TEMPLATES = ["launch"];
 export const DEFAULT_VOICES = { en: "en-US-AvaMultilingualNeural", ur: "ur-PK-UzmaNeural" };
 const COLOR_KEYS = ["brand", "deep", "dark", "accent", "light", "panel"];
 const CAPTION_MAX = 90;
+export const BEATS = ["hook", "problem", "cost", "tried", "reveal", "proof", "next"];
 
 function readJson(file, what) {
   let text;
@@ -158,7 +160,8 @@ export function parsePlan(raw, planFile, { lang: langOverride } = {}) {
       if (s[k] != null && !isNum(s[k])) errors.push(`${where}: "${k}" must be a number`);
     }
     if ((s.start == null) !== (s.end == null)) errors.push(`${where}: give both "start" and "end", or neither`);
-    if (s.title && i !== 0) errors.push(`${where}: only the first shot can be a title`);
+    if (s.title && i !== 0 && s.callout == null) errors.push(`${where}: a title after the first shot needs a "callout"`);
+    if (s.beat != null && !BEATS.includes(s.beat)) errors.push(`${where}: beat "${s.beat}" is not one of ${BEATS.join(", ")}`);
     const text = (field) => {
       try {
         return textFor(s[field], lang, `${where} ${field}`);
@@ -167,19 +170,33 @@ export function parsePlan(raw, planFile, { lang: langOverride } = {}) {
       }
     };
     const caption = text("caption"), callout = text("callout");
-    const say = s.say == null ? caption : text("say");
-    if (typeof caption === "string" && caption.length > CAPTION_MAX) {
-      warnings.push(`${where}: caption is ${caption.length} characters; the strip fits about ${CAPTION_MAX}`);
+    const marked = [["caption", caption], ...(Array.isArray(callout) ? callout.map((l, k) => [`callout line ${k + 1}`, l]) : [["callout", callout]])];
+    for (const [field, value] of marked) {
+      const problem = typeof value === "string" && emphasisProblem(value);
+      if (problem) errors.push(`${where} ${field}: ${problem}`);
+    }
+    const say = s.say == null ? (typeof caption === "string" ? plainText(caption) : caption) : text("say");
+    if (s.say != null && typeof say === "string" && say.includes("*")) errors.push(`${where} say: is spoken; remove "*"`);
+    if (typeof caption === "string" && plainText(caption).length > CAPTION_MAX) {
+      warnings.push(`${where}: caption is ${plainText(caption).length} characters; the strip fits about ${CAPTION_MAX}`);
     }
     return {
       n, id: s.id ?? `s${n}`, where,
       start: s.start, end: s.end, voAt: s.voAt, capEnd: s.capEnd, minLength: s.minLength ?? 0,
-      caption, say, callout, title: Boolean(s.title),
+      caption, say, callout, title: Boolean(s.title), beat: s.beat,
       source: normalizeSource(s.source, where, errors),
     };
   });
   const timed = shots.filter((s) => s.start != null).length;
   if (timed && timed !== shots.length) errors.push(`give "start"/"end" on every shot or on none`);
+
+  // Story order: say what is broken before showing the product.
+  if (shots.some((s) => s.beat)) {
+    const problem = shots.findIndex((s) => s.beat === "problem");
+    const reveal = shots.findIndex((s) => s.beat === "reveal");
+    if (problem < 0) warnings.push("no problem shot; say what is broken before showing the product");
+    else if (reveal >= 0 && reveal < problem) warnings.push(`${shots[reveal].where}: the reveal comes before the problem shot; lead with the problem`);
+  }
 
   if (errors.length) throw new Error(`plan ${planFile} has ${errors.length} problem(s):\n- ${errors.join("\n- ")}`);
 

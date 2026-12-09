@@ -68,7 +68,7 @@ test("every problem is reported at once", () => {
   });
   for (const part of [
     /"id" must be/, /template "explainer" is not built yet/, /aspect "4x5"/, /brand.url is missing/, /brand.colors.accent/,
-    /shot 1: give both "start" and "end"/, /shot 2: only the first shot can be a title/, /shot 2: give "cue" or "from"/,
+    /shot 1: give both "start" and "end"/, /shot 2: a title after the first shot needs a "callout"/, /shot 2: give "cue" or "from"/,
     /shot 3: needs a "caption"/, /shot 3: needs "from"/,
   ]) assert.match(msg, part);
 });
@@ -114,4 +114,46 @@ test("unreadable plan or profile gives a clear error", () => {
   const bad = join(dir, "bad.json");
   writeJson(dir, "bad.json", "x");
   assert.throws(() => parsePlan({ ...rawPlan(), profile: "missing.json" }, bad), /profile not found/);
+});
+
+const src = { recording: "a", from: 0 };
+
+test("a title card may come later in the video, with a callout", () => {
+  const { plan } = parse({ shots: [
+    { caption: "a", source: src },
+    { caption: "b", title: true, callout: ["Costs", "20 hours"], source: src },
+  ] });
+  assert.equal(plan.shots[1].title, true);
+  // The first shot keeps working as a title without a callout.
+  assert.equal(parse({ shots: [{ caption: "a", title: true, source: src }] }).plan.shots[0].title, true);
+});
+
+test("*emphasis* is checked per caption and per callout line", () => {
+  const bad = (shot) => problems({ shots: [{ source: src, ...shot }] });
+  assert.match(bad({ caption: "an *odd one" }), /shot 1 caption: unmatched "\*"/);
+  assert.match(bad({ caption: "a", callout: ["*Read", "every day*"] }), /shot 1 callout line 1: unmatched "\*"/);
+  assert.match(bad({ caption: "a ** b" }), /shot 1 caption: empty "\*\*"/);
+  assert.match(bad({ caption: "*a*", say: "the *a*" }), /shot 1 say: is spoken; remove "\*"/);
+});
+
+test("*emphasis* is left out of the spoken line and the length check", () => {
+  const { plan, warnings } = parse({ shots: [{ caption: `It's not the hook, it's the *pacing*${"x".repeat(56)}`, source: src }] });
+  assert.equal(plan.shots[0].say, `It's not the hook, it's the pacing${"x".repeat(56)}`);
+  assert.equal(plan.shots[0].caption.includes("*pacing*"), true);
+  assert.deepEqual(warnings, []);
+});
+
+test("beats are optional labels from a fixed list", () => {
+  assert.equal(parse().plan.shots[0].beat, undefined);
+  const { plan } = parse({ shots: [{ caption: "a", beat: "problem", source: src }] });
+  assert.equal(plan.shots[0].beat, "problem");
+  assert.match(problems({ shots: [{ caption: "a", beat: "climax", source: src }] }), /shot 1: beat "climax" is not one of hook, problem, cost, tried, reveal, proof, next/);
+});
+
+test("beats warn once when the product comes before the problem", () => {
+  const beats = (...list) => parse({ shots: list.map((beat) => ({ caption: "a", beat, source: src })) }).warnings;
+  assert.deepEqual(beats("problem", "cost", "reveal", "proof"), []);
+  assert.deepEqual(beats("hook", "reveal", "problem"), ["shot 2: the reveal comes before the problem shot; lead with the problem"]);
+  assert.deepEqual(beats("reveal", "proof"), ["no problem shot; say what is broken before showing the product"]);
+  assert.deepEqual(parse().warnings, []);
 });

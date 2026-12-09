@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (2026-12-09)
+
+Lessons from two reference reels on short-video storytelling: lead with the problem, not the product, and let one word per line carry the line.
+
+### Plan
+- Shots take an optional `beat`: `hook`, `problem`, `cost`, `tried`, `reveal`, `proof` or `next`. Any other value is an error. When a plan uses beats, the build warns once if it has no `problem` shot, or if a `reveal` comes before the first `problem`. Plans without beats get no new warnings.
+- Title cards can appear anywhere in the video, not only as the first shot. A title after the first shot needs a `callout` and fades in; the opening title renders as before.
+- Captions and callout lines mark emphasized words as `*word*`, shown in the brand's accent color. The default `say` and the subtitles leave the marks out, and the 90-character check counts the text without them. An unmatched `*` or an empty `**` in a caption or callout line is an error, and so is a `*` in an explicit `say`.
+- **Breaking edge:** a literal `*` in a caption or callout is now read as markup. An odd count stops the build; an even count renders as emphasis. No plan we know of uses one.
+
+### Skill
+- Step 3 asks for a beat per shot and a problem-first order, with problem and cost shots as title cards over a non-product still. The shot table gains a beat column.
+
 ## 0.4.0 (2026-12-09)
 
 ### Review

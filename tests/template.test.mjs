@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadPlan, parsePlan } from "../scripts/lib/plan.mjs";
-import { escapeHtml, rgb, srtTime, textFor, toSrt } from "../scripts/lib/text.mjs";
+import { emphasisHtml, escapeHtml, plainText, rgb, srtTime, textFor, toSrt } from "../scripts/lib/text.mjs";
 import { buildTimeline } from "../scripts/lib/timing.mjs";
 import { ASPECTS, render } from "../templates/launch.mjs";
 import { FIXTURE, LAUNCH_PLAN, LAUNCH_VO, rawPlan } from "./helpers.mjs";
@@ -59,4 +59,41 @@ test("text helpers", () => {
   assert.deepEqual(textFor(["a", "b"], "ur"), ["a", "b"]);
   assert.equal(textFor({ ur: "y" }, "ur"), "y");
   assert.equal(textFor(undefined, "en"), undefined);
+  assert.equal(plainText("it's the *pacing*, *really*"), "it's the pacing, really");
+  assert.equal(emphasisHtml("*a* & <*b*>"), "<em>a</em> &amp; &lt;<em>b</em>&gt;");
+  assert.equal(emphasisHtml(`no "marks"`), escapeHtml(`no "marks"`));
+});
+
+const emphasized = () => {
+  const { plan } = parsePlan(rawPlan({ shots: [
+    { caption: "Notebooks get *lost*", callout: ["*20 hours*", "a month"], source: { recording: "a", from: 0 } },
+    { caption: "Second", source: { recording: "b", from: 2 } },
+  ] }), join(FIXTURE, "x.json"));
+  return { plan, timeline: buildTimeline(plan, [1, 1]) };
+};
+
+test("*emphasis* renders in the accent color, and only plans that use it get the style", () => {
+  const { plan, timeline } = emphasized();
+  const html = render(timeline, plan.brand, "9x16");
+  assert.match(html, /Notebooks get <em>lost<\/em>/);
+  assert.match(html, /<em>20 hours<\/em><br>a month/);
+  assert.match(html, /\.cap-in em,\.co-in em\{font-style:normal;color:#ffcc00\}/);
+  const { plan: p2 } = parsePlan(rawPlan(), join(FIXTURE, "x.json"));
+  assert.doesNotMatch(render(buildTimeline(p2, [1, 1]), p2.brand, "9x16"), /em\{/);
+});
+
+test("subtitles leave out the *emphasis* marks", () => {
+  assert.match(toSrt(emphasized().timeline.shots), /\nNotebooks get lost\n/);
+});
+
+test("a title card later in the video fades in instead of starting visible", () => {
+  const { plan } = parsePlan(rawPlan({ shots: [
+    { caption: "First", source: { recording: "a", from: 1 } },
+    { caption: "Second", title: true, callout: "Costs time", source: { recording: "b", from: 2 } },
+  ] }), join(FIXTURE, "x.json"));
+  const html = render(buildTimeline(plan, [1, 1]), plan.brand, "9x16");
+  assert.match(html, /id="co2" class="clip co title"/);
+  assert.match(html, /tl\.fromTo\("#co2-in",\{opacity:0,y:26\}/);
+  assert.match(html, /tl\.fromTo\("#co2-in \.bar"/);
+  assert.doesNotMatch(html, /gsap\.set\("#co2-in"/);
 });

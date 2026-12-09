@@ -4,6 +4,23 @@ export function escapeHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// Captions and callouts mark emphasized words as *word*: shown in the accent color, never spoken.
+const EMPHASIS = /\*([^*]+)\*/g;
+
+export function plainText(s) {
+  return String(s).replace(EMPHASIS, "$1");
+}
+
+export function emphasisHtml(s) {
+  return escapeHtml(s).replace(EMPHASIS, "<em>$1</em>");
+}
+
+// Why a caption or callout line can't be marked up, or undefined when it can.
+export function emphasisProblem(s) {
+  if (String(s).includes("**")) return `empty "**"`;
+  if ((String(s).match(/\*/g) ?? []).length % 2) return `unmatched "*"`;
+}
+
 // "#d4af37" -> "212,175,55", for rgba() with a brand color.
 export function rgb(hex) {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -29,5 +46,5 @@ export function srtTime(seconds) {
 
 // One cue per shot, from the caption start to the caption end.
 export function toSrt(shots) {
-  return shots.map((s, i) => `${i + 1}\n${srtTime(s.capStart)} --> ${srtTime(s.capEnd)}\n${s.caption}\n`).join("\n");
+  return shots.map((s, i) => `${i + 1}\n${srtTime(s.capStart)} --> ${srtTime(s.capEnd)}\n${plainText(s.caption)}\n`).join("\n");
 }

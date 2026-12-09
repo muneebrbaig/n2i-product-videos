@@ -5,7 +5,7 @@
 // render(timeline, brand, aspect) returns the index.html HyperFrames renders. It reads no files:
 // clips, voice and logo are referenced as assets/clips/sN.mp4, assets/vo/vo-NN.mp3 and assets/logo.png.
 
-import { escapeHtml, rgb } from "../scripts/lib/text.mjs";
+import { emphasisHtml, escapeHtml, rgb } from "../scripts/lib/text.mjs";
 
 export const ASPECTS = ["9x16", "1x1", "16x9"];
 
@@ -108,14 +108,17 @@ function layouts(C, brand) {
   };
 }
 
-// Callout lines are joined with <br>; each line is escaped.
-const calloutHtml = (callout) => (Array.isArray(callout) ? callout : [callout]).map(escapeHtml).join("<br>");
+// Callout lines are joined with <br>; each line is escaped, and *word* becomes <em>word</em>.
+const calloutHtml = (callout) => (Array.isArray(callout) ? callout : [callout]).map(emphasisHtml).join("<br>");
 
 export function render(timeline, brand, aspect) {
   const C = brand.colors;
   const L = layouts(C, brand)[aspect];
   if (!L) throw new Error(`aspect must be one of ${ASPECTS.join(", ")}, got "${aspect}"`);
   const { shots, duration, endCard } = timeline;
+  // Only plans that mark *words* get the style, so a plan without marks renders as before.
+  const marked = shots.some((s) => [s.caption, s.callout].flat().some((t) => typeof t === "string" && t.includes("*")));
+  const emCss = marked ? `\n.cap-in em,.co-in em{font-style:normal;color:${C.accent}}` : "";
   const first = shots[0].n, last = shots[shots.length - 1].n;
   const clips = [], cos = [], caps = [], auds = [], tw = [];
 
@@ -129,14 +132,16 @@ export function render(timeline, brand, aspect) {
       const bar = s.title || aspect === "16x9" || aspect === "1x1" ? `<div class="bar"></div>` : "";
       cos.push(`<div id="co${s.n}" class="clip co${s.title ? " title" : ""}" data-start="${cs}" data-duration="${cd}" data-track-index="2"><div class="co-in" id="co${s.n}-in">${bar}${calloutHtml(s.callout)}</div></div>`);
       if (s.title) {
-        tw.push(`gsap.set("#co${s.n}-in",{opacity:1});`);
+        // The opening title is on screen from the first frame; a later title card fades in.
+        if (s.n === first) tw.push(`gsap.set("#co${s.n}-in",{opacity:1});`);
+        else tw.push(`tl.fromTo("#co${s.n}-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},${cs});`);
         tw.push(`tl.fromTo("#co${s.n}-in .bar",{scaleX:0,transformOrigin:"0% 50%"},{scaleX:1,duration:0.6,ease:"power2.out"},${r(cs + 0.2)});`);
       } else {
         tw.push(`tl.fromTo("#co${s.n}-in",{opacity:0,y:26},{opacity:1,y:0,duration:0.5,ease:"power2.out"},${cs});`);
       }
       tw.push(`tl.to("#co${s.n}-in",{opacity:0,y:-10,duration:0.28,ease:"power1.in"},${r(cs + cd - 0.32)});`);
     }
-    caps.push(`<div id="cap${s.n}" class="clip cap" data-start="${s.capStart}" data-duration="${r(s.capEnd - s.capStart)}" data-track-index="3"><div class="cap-in" id="cap${s.n}-in">${escapeHtml(s.caption)}</div></div>`);
+    caps.push(`<div id="cap${s.n}" class="clip cap" data-start="${s.capStart}" data-duration="${r(s.capEnd - s.capStart)}" data-track-index="3"><div class="cap-in" id="cap${s.n}-in">${emphasisHtml(s.caption)}</div></div>`);
     if (s.n === first) {
       tw.push(`gsap.set("#cap${s.n}-in",{opacity:1});`);
     } else {
@@ -163,7 +168,7 @@ export function render(timeline, brand, aspect) {
 html,body{width:${L.W}px;height:${L.H}px}
 #root{width:${L.W}px;height:${L.H}px}
 ${baseCss(C)}
-${L.css}
+${L.css}${emCss}
 </style>
 </head>
 <body>

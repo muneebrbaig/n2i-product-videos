@@ -74,13 +74,16 @@ Report it as a short table: feature, script, clean recording (yes or no), cues (
 
 Create a new folder `<output>/<NN>-<slug>/` and write `plan.json` there (format in `scripts/lib/plan.mjs`; `tests/fixtures/launch-01/plan.json` is a full example). Set `"profile"` (relative path to the repo's profile) and `"product"`.
 
-- One shot per idea, 3–6 s each. The first shot is a title (`"title": true`) with a two- or three-line callout.
+- One shot per idea, 3–6 s each. The first shot is a title (`"title": true`) with a two- or three-line callout. Later shots can be title cards too; each needs a callout.
+- Tell a story, product last: give each shot a `beat` and lead with the problem. A launch runs `problem` (what is broken), `cost` (what it costs the viewer), optionally `tried` (what they tried that failed), `reveal` (the product), `proof` (who uses it, numbers) and `next` (the one action). An optional `hook` opens on the result: about 2 s cut from the end of a recording. The build warns when a `reveal` comes before the `problem` or the plan has no `problem` shot.
+- Problem and cost shots are title cards over a calm screen: a `still` with `file` pointing at an image that is not the product, so the product first appears at the reveal.
+- Mark the one or two words that carry each caption or callout line with `*word*`; they show in the accent color. Not more than two per line. The marks are never spoken and never reach the subtitles.
 - Captions under 90 characters. `say` is the spoken line when it should differ from the caption (spell out URLs: "example dot com").
 - Prefer `cue` sources over `from` times. A cue names the moment the product is on screen; a guessed time drifts when the recording changes.
 - Leave out `start`/`end` unless the timing must match an earlier cut: the build lays shots out from the measured voice.
 - Shots that need footage nobody has recorded go into a "to record" list with the script and the cue each needs.
 
-Show the user the shot list as a table (shot, screen, caption, callout, source) and the "to record" list. **Wait for approval before step 4.**
+Show the user the shot list as a table (shot, beat, screen, caption, callout, source) and the "to record" list. **Wait for approval before step 4.**
 
 Then check the plan without media: `node <SKILL_DIR>/scripts/build.mjs <plan.json> --until check`. Before anything is recorded it checks everything else and prints `cues not checked: no recording yet` with the recordings still to make.
 
